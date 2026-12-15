@@ -20,6 +20,7 @@ Scoreboard for iPhone in three files: `index.html` (markup and the database conf
 
 ## Decisions to keep
 - Clean, rounded UI from the mockups: tokens in `app.css` (`--p1` red, `--p2` charcoal, `--ball` orange, surfaces, radii 10/16/28, font ui-rounded / SF Pro Rounded). Dark tokens apply with Theme "Device" when the phone is dark (`prefers-color-scheme`), or always with `data-theme="dark"` on `<html>`; an inline script in `<head>` sets it before first paint, and `theme-color` follows `--bg`.
+- At rest a tile is one `.whole` span (digit drawn once over a two-tone background); the clipped top/bottom halves exist only during the flip, because at small sizes (head to head) the halves drew the digit out of line.
 - Scores are flip-clock tiles: one rounded tile per digit, a shade darker than the side color, split by a thin line in that color, white digits; a change flips in about 0.3s; reduced motion just swaps (and turns off all animations). A hidden `.sr` span carries the value for screen readers. The same tiles are used small for head to head.
 - Liquid-glass language slider with a calm bounce. Voice uses one plain utterance per call with the default system voice.
 - App icon: two flip tiles reading "11" (red and charcoal) on the light background. `icon.svg` is the source (the 1s are paths, not font text); `apple-touch-icon.png` (180), `icon-192.png` and `icon-512.png` are rendered from it, and `manifest.webmanifest` names the app "Ping Pong".

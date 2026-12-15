@@ -311,7 +311,9 @@
   /* ---------- Flip-clock tiles ---------- */
   var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   function half(k,d){return '<span class="h '+k+'"><b>'+d+'</b></span>';}
-  function still(c,d){c.innerHTML=half("t",d)+half("b",d);}
+  /* At rest a tile draws its digit once over a two-tone background, so it can't
+     split out of line at small sizes; the two halves are only used while flipping. */
+  function still(c,d){c.innerHTML='<span class="whole"><b>'+d+'</b></span>';}
   function flipTo(box0,v){
     var s=String(v), box=box0.querySelector(".cards"), cards=box.children;
     box0.querySelector(".sr").textContent=s;
