@@ -1,6 +1,6 @@
 # Ping Pong Score
 
-Single-file scoreboard for iPhone, built as one `index.html`. Plain HTML, CSS and JavaScript, no build step. The only external code is the Firebase SDK (13.5.1), loaded from gstatic.com by dynamic `import()` and only when cloud sync is configured.
+Single-file scoreboard for iPhone, built as one `index.html`. Plain HTML, CSS and JavaScript, no build step. The only external code is the Firebase SDK (13.5.1), loaded from gstatic.com by dynamic `import()`. The app needs the Firebase database to work: until `window.PP_FIREBASE` is set it shows "Database not set up".
 
 ## How it works
 - Tap a player's half to add a point. Games go to 11 (or 21), win by 2.
@@ -21,9 +21,10 @@ Single-file scoreboard for iPhone, built as one `index.html`. Plain HTML, CSS an
 - Scores are flip-clock tiles: one rounded tile per digit, a shade darker than the player's color (black overlay on `--c`, top half lighter than bottom), split across the middle by a thin line in the player's color, with white digits. A change flips the tile in about 0.3s (old top folds down, new bottom folds in); with reduced motion it just swaps. A visually hidden `.sr` span carries the score for screen readers.
 - The leaderboard has a fixed height so resetting it never moves the layout. Reset and Clear need a second tap ("Sure?").
 - Voice uses one plain utterance per call with the default system voice (a voice-picking version was tried and reverted).
-- Data layer: players (`id -> {name, wins, t}`) and finished games (`{id, p1, p2, n1, n2, a, b, t}`) live in `DB`, always mirrored to localStorage `ppdb`. All changes go through the `api` object, which updates `DB` immediately and, when cloud is on, also writes to Firestore.
-- Cloud sync: set `window.PP_FIREBASE` (the Firebase web config) in the small script near the end of `index.html`. Data lives in Firestore under `clubs/{PP_CLUB}/players` and `clubs/{PP_CLUB}/games`, with anonymous Auth and the rules in `firestore.rules`. Live listeners keep every phone up to date; the persistent cache works offline. Wins use `increment()`. If the club is empty on first connect, the device uploads its local data (or creates Player 1 and Player 2). If Firebase can't connect at all, the app runs on local data for that visit.
-- Per-device settings stay in localStorage: selected players (`ppsel`), language, voice, points, serve interval, wake lock. Old name-based keys (`pprec`, `pplog`, `ppnames`) are migrated into `ppdb` once.
+- Data lives only in the Firebase database (Firestore, `clubs/{PP_CLUB}/players` and `clubs/{PP_CLUB}/games`, anonymous Auth, rules in `firestore.rules`). Nothing is written to localStorage for players, wins or history; Firestore's persistent offline cache (IndexedDB) is kept on purpose so the app opens offline and queues writes. `DB` is only the in-memory copy filled by live listeners. All changes go through the `api` object, which updates `DB` at once and writes to Firestore (queued until connected). Wins use `increment()`.
+- Without a config, or if Firebase can't be reached on first load, the status line and the players list say why ("Database not set up", "Can't reach the database (code)", "Connecting to the database…"), and scoring and adding players are blocked.
+- Old on-phone data from earlier versions (`ppdb`, or `pprec`/`pplog`/`ppnames`) is uploaded once, after the server's data has loaded: players are merged by name (case-insensitive, wins added), games are copied with mapped ids, the phone's selected players are kept, and then those keys are deleted. An empty club with nothing to upload starts with Player 1 and Player 2.
+- Per-phone preferences stay in localStorage by choice: selected players (`ppsel`), umpire language, voice on/off, points, serve interval, keep screen on, voice commands (`ppset`).
 - The current game in progress is not saved; only finished games are.
 
 ## Possible next steps

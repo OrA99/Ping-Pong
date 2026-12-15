@@ -2,9 +2,9 @@
 
 A ping pong scoreboard for the phone in a single `index.html`. Pick two players, tap a half to score, and the leaderboard and history update.
 
-## Cloud sync (optional)
+## Database setup (required)
 
-Without setup, all data stays on the device. To share players, wins and history between phones:
+Players, wins and history are stored only in a Firebase database, shared by every phone. Until it is set up the app shows "Database not set up". To set it up:
 
 1. Create a project at https://console.firebase.google.com.
 2. **Authentication** → Get started → Sign-in method → enable **Anonymous**.

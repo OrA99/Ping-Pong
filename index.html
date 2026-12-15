@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ping Pong Score</title>
-<meta name="claude:search" content="A ping pong scoreboard for games to 11, win by 2. Tap a player’s half to add a point; a ball marker shows who serves, switching every five points. Pick players from a managed player list; tracks lifetime wins on a leaderboard, with optional Firebase cloud sync, keeps a history of finished games, and has settings for 11 or 21 points and the serve interval, with undo and new game. Red and charcoal paddle colors, works in portrait and landscape on a phone.">
+<meta name="claude:search" content="A ping pong scoreboard for games to 11, win by 2. Tap a player’s half to add a point; a ball marker shows who serves, switching every five points. Pick players from a managed player list; tracks lifetime wins on a leaderboard, stored in a Firebase database, keeps a history of finished games, and has settings for 11 or 21 points and the serve interval, with undo and new game. Red and charcoal paddle colors, works in portrait and landscape on a phone.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ping Pong">
@@ -216,9 +216,10 @@ button.ctl:focus-visible,.side:focus-visible{outline:3px solid var(--ball);outli
   </div>
 </div>
 <script>
-/* Cloud sync (Firebase Firestore). Paste your Firebase web app config here,
+/* Database (Firebase Firestore). Players, wins and history are stored only there.
+   Paste your Firebase web app config here,
    e.g. {apiKey:"...", authDomain:"...", projectId:"...", appId:"..."}.
-   Leave it null to keep all data on this device only. */
+   Until it is set, the app shows "Database not set up". */
 window.PP_FIREBASE = null;
 /* Everyone using the same club name shares players, wins and history. */
 window.PP_CLUB = "main";
@@ -236,16 +237,24 @@ window.PP_CLUB = "main";
   if(ss){if(ss.pts===21)set.pts=21;if([1,2,5].indexOf(ss.every)>-1)set.every=ss.every;if(ss.wake===false)set.wake=false;if(ss.cmd===false)set.cmd=false;}
 
   /* ---------- Data: players and finished games ----------
+     Stored only in the Firebase database (Firestore: clubs/{club}/players and
+     clubs/{club}/games). Nothing is saved on the device except Firestore's own
+     offline cache. DB is the in-memory copy, filled by live listeners.
      DB.players: id -> {name, wins, t}
-     DB.games:   newest first, {id, p1, p2, n1, n2, a, b, t}
-     Always mirrored in localStorage ("ppdb"); with Firebase configured,
-     Firestore (clubs/{club}/players, clubs/{club}/games) is the source of truth. */
+     DB.games:   newest first, {id, p1, p2, n1, n2, a, b, t} */
   var DB={players:{},games:[]}, sel=[null,null];
-  var cfg=window.PP_FIREBASE, cloud=!!(cfg&&cfg.projectId), remote=null, queue=[];
+  var cfg=window.PP_FIREBASE, remote=null, queue=[];
+  var dbState=(cfg&&cfg.projectId)?"connecting":"none", dbErr="";
   function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
-  function saveLocal(){lset("ppdb",JSON.stringify(DB));}
-  function rem(f){if(!cloud)return;if(remote)f(remote);else queue.push(f);}
-  function commit(){saveLocal();changed();}
+  function rem(f){if(remote)f(remote);else queue.push(f);}
+  function commit(){changed();}
+  function online(){return !!remote;}
+  /* Why there are no players to show yet. */
+  function dbMsg(){
+    if(dbState==="none")return "Database not set up";
+    if(dbState==="error")return "Can't reach the database"+(dbErr?" ("+dbErr+")":"");
+    return "Connecting to the database…";
+  }
   var api={
     addPlayer:function(name){var id=uid(),p={name:name,wins:0,t:Date.now()};DB.players[id]=p;rem(function(r){r.set("players",id,p);});commit();return id;},
     rename:function(id,name){if(!DB.players[id])return;DB.players[id].name=name;rem(function(r){r.upd("players",id,{name:name});});commit();},
@@ -256,21 +265,22 @@ window.PP_CLUB = "main";
     resetWins:function(){var ids=Object.keys(DB.players);ids.forEach(function(id){DB.players[id].wins=0;});rem(function(r){r.many(ids.map(function(id){return ["upd","players",id,{wins:0}];}));});commit();},
     clearGames:function(){var ids=DB.games.map(function(g){return g.id;});DB.games=[];rem(function(r){r.many(ids.map(function(id){return ["del","games",id];}));});commit();}
   };
-  function loadLocal(){
-    var d=lj("ppdb",null);
-    if(d&&d.players&&typeof d.players==="object"){DB.players=d.players;DB.games=Array.isArray(d.games)?d.games:[];return;}
-    /* First run after the update: bring over the old name-based data. */
-    var rec=lj("pprec",{})||{}, log=lj("pplog",[]), nm=lj("ppnames",null), byName={}, now=Date.now();
-    function add(n){n=String(n||"").trim().slice(0,14);if(!n)return null;var k=n.toLowerCase();if(byName[k])return byName[k];var id=uid()+Object.keys(byName).length;DB.players[id]={name:n,wins:0,t:now+Object.keys(byName).length};byName[k]=id;return id;}
-    if(Array.isArray(nm))sel=[add(nm[0]),add(nm[1])];
-    Object.keys(rec).forEach(function(n){var id=add(n);if(id)DB.players[id].wins+=(+rec[n]||0);});
-    if(Array.isArray(log))log.forEach(function(g,i){var p1=add(g.n1),p2=add(g.n2);if(!p1||!p2)return;DB.games.push({id:uid()+"g"+i,p1:p1,p2:p2,n1:DB.players[p1].name,n2:DB.players[p2].name,a:+g.a||0,b:+g.b||0,t:now-i});});
-  }
-  function ensureTwo(){
-    ["Player 1","Player 2"].forEach(function(n,i){
-      if(Object.keys(DB.players).length>=2||nameTaken(n))return;
-      DB.players[uid()+i]={name:n,wins:0,t:Date.now()+i};
-    });
+  /* Data saved on this phone by older versions (ppdb, or the name-based
+     pprec/pplog/ppnames). Uploaded to the database once, then removed. */
+  var OLD_KEYS=["ppdb","pprec","pplog","ppnames"];
+  function readOld(){
+    var out={players:{},games:[]}, d=lj("ppdb",null);
+    if(d&&d.players&&typeof d.players==="object"){
+      Object.keys(d.players).forEach(function(id){var p=d.players[id];if(p&&p.name)out.players[id]={name:String(p.name).slice(0,14),wins:+p.wins||0,t:+p.t||Date.now()};});
+      if(Array.isArray(d.games))out.games=d.games.filter(function(g){return g&&g.id&&g.p1&&g.p2;});
+    }else{
+      var rec=lj("pprec",{})||{}, log=lj("pplog",[]), nm=lj("ppnames",null), byName={}, now=Date.now(), n=0;
+      var add=function(x){x=String(x||"").trim().slice(0,14);if(!x)return null;var k=x.toLowerCase();if(byName[k])return byName[k];var id=uid()+(n++);out.players[id]={name:x,wins:0,t:now+n};byName[k]=id;return id;};
+      if(Array.isArray(nm))out.sel=[add(nm[0]),add(nm[1])];
+      Object.keys(rec).forEach(function(x){var id=add(x);if(id)out.players[id].wins+=(+rec[x]||0);});
+      if(Array.isArray(log))log.forEach(function(g,i){var p1=add(g.n1),p2=add(g.n2);if(!p1||!p2)return;out.games.push({id:uid()+"g"+i,p1:p1,p2:p2,n1:out.players[p1].name,n2:out.players[p2].name,a:+g.a||0,b:+g.b||0,t:now-i});});
+    }
+    return Object.keys(out.players).length?out:null;
   }
   function pl(byAge){
     return Object.keys(DB.players).map(function(id){var p=DB.players[id];return {id:id,name:String(p.name),wins:p.wins||0,t:p.t||0};})
@@ -305,13 +315,13 @@ window.PP_CLUB = "main";
   }
 
   /* ---------- Firebase ---------- */
-  var syncTxt=cloud?"Connecting to cloud…":"Saved on this device only";
+  var syncTxt=dbState==="none"?"Not set up. Add the Firebase config to index.html.":"Connecting…";
   function setSync(t){syncTxt=t;var e=$("sync");if(e)e.textContent=t;}
   function fail(e){
-    setSync("Cloud unavailable"+(e&&e.code?" ("+e.code+")":"")+". Saving on this device.");
+    dbErr=e&&e.code?String(e.code).replace(/^(auth|firestore)\//,""):"";
+    setSync("Can't reach the database"+(dbErr?" ("+dbErr+")":"")+".");
     try{console.warn(e);}catch(x){}
-    /* Could not connect at all: run on this device for this visit. */
-    if(cloud&&!remote){cloud=false;queue=[];selSig="";ensureTwo();commit();}
+    if(!remote){dbState="error";selSig="";render();}
   }
   function startCloud(){
     var B="https://www.gstatic.com/firebasejs/13.5.1/";
@@ -333,34 +343,66 @@ window.PP_CLUB = "main";
       upd:function(c,id,d){F.updateDoc(ref(c,id),d).catch(fail);},
       del:function(c,id){F.deleteDoc(ref(c,id)).catch(fail);},
       inc:function(c,id,k,d){var o={};o[k]=F.increment(d);F.updateDoc(ref(c,id),o).catch(fail);},
+      /* ops: ["set"|"upd"|"del"|"inc", collection, id, data]; resolves when the server has them. */
       many:function(ops){
+        var done=[];
         for(var i=0;i<ops.length;i+=400){
           var b=F.writeBatch(fs);
-          ops.slice(i,i+400).forEach(function(o){var r=ref(o[1],o[2]);if(o[0]==="del")b.delete(r);else if(o[0]==="set")b.set(r,o[3]);else b.update(r,o[3]);});
-          b.commit().catch(fail);
+          ops.slice(i,i+400).forEach(function(o){
+            var r=ref(o[1],o[2]);
+            if(o[0]==="del")b.delete(r);
+            else if(o[0]==="set")b.set(r,o[3]);
+            else if(o[0]==="inc")b.update(r,{wins:F.increment(o[3])});
+            else b.update(r,o[3]);
+          });
+          done.push(b.commit());
         }
+        var all=Promise.all(done);all.catch(fail);return all;
       }
     };
+    dbState="connecting";
     queue.splice(0).forEach(function(f){f(remote);});
     var srv={p:false,g:false}, seeded=false;
-    function status(s){setSync(s.metadata.fromCache?"Offline. Changes will sync when back online.":"Synced to the cloud");}
+    function status(s){setSync(s.metadata.fromCache?"Offline. Changes will sync when back online.":"Synced");}
+    /* Runs once the server's data is in: brings over old on-phone data, or starts an empty club. */
     function seed(){
       if(seeded||!srv.p||!srv.g)return;
       seeded=true;
-      if(Object.keys(DB.players).length)return;
-      /* Empty club: upload what this device had, or start with two players. */
-      var src=localSnap, ops=[];
-      if(!Object.keys(src.players).length){var t=Date.now();src={players:{},games:[]};src.players[uid()+"a"]={name:"Player 1",wins:0,t:t};src.players[uid()+"b"]={name:"Player 2",wins:0,t:t+1};}
-      Object.keys(src.players).forEach(function(id){var p=src.players[id];ops.push(["set","players",id,{name:String(p.name),wins:p.wins||0,t:p.t||Date.now()}]);});
-      src.games.forEach(function(g){ops.push(["set","games",g.id,{p1:g.p1,p2:g.p2,n1:g.n1,n2:g.n2,a:g.a,b:g.b,t:g.t}]);});
-      remote.many(ops);
+      var old=readOld(), ops=[], map={};
+      if(old){
+        var byName={};
+        Object.keys(DB.players).forEach(function(id){byName[String(DB.players[id].name).toLowerCase()]=id;});
+        Object.keys(old.players).forEach(function(id){
+          var p=old.players[id], hit=byName[p.name.toLowerCase()];
+          if(hit){map[id]=hit;if(p.wins)ops.push(["inc","players",hit,p.wins]);}
+          else{
+            map[id]=id;byName[p.name.toLowerCase()]=id;
+            var np={name:p.name,wins:p.wins||0,t:p.t||Date.now()};
+            DB.players[id]=np;/* show it now; the listener confirms it */
+            ops.push(["set","players",id,np]);
+          }
+        });
+        old.games.forEach(function(g){
+          if(!map[g.p1]||!map[g.p2])return;
+          ops.push(["set","games",g.id,{p1:map[g.p1],p2:map[g.p2],n1:String(g.n1||""),n2:String(g.n2||""),a:+g.a||0,b:+g.b||0,t:+g.t||0}]);
+        });
+        /* Keep the players this phone had selected (saved before the database loaded). */
+        var os=old.sel||savedSel;
+        if(os&&(map[os[0]]||map[os[1]])){var ns=[map[os[0]]||sel[0],map[os[1]]||sel[1]];if(ns[0]!==ns[1]){sel=ns;saveSel();}}
+      }else if(!Object.keys(DB.players).length){
+        var t=Date.now();
+        ops.push(["set","players",uid()+"a",{name:"Player 1",wins:0,t:t}]);
+        ops.push(["set","players",uid()+"b",{name:"Player 2",wins:0,t:t+1}]);
+      }
+      if(!ops.length)return;
+      remote.many(ops).then(function(){OLD_KEYS.forEach(function(k){try{localStorage.removeItem(k);}catch(e){}});});
     }
     F.onSnapshot(F.collection(fs,"clubs",club,"players"),{includeMetadataChanges:true},function(s){
       status(s);
       if(s.metadata.fromCache&&s.empty&&!srv.p)return;
       var o={};
       s.forEach(function(d){var x=d.data();o[d.id]={name:String(x.name||"?"),wins:+x.wins||0,t:+x.t||0};});
-      DB.players=o;
+      DB.players=o;dbState="ready";
       if(!s.metadata.fromCache)srv.p=true;
       seed();commit();
     },fail);
@@ -419,7 +461,7 @@ window.PP_CLUB = "main";
       var el=$(id);
       if(sig!==selSig){
         el.innerHTML="";
-        if(!ps.length){var z=document.createElement("option");z.value="";z.textContent=cloud?"Loading…":"No players";el.appendChild(z);}
+        if(!ps.length){var z=document.createElement("option");z.value="";z.textContent=dbState==="ready"?"No players":"…";el.appendChild(z);}
         ps.forEach(function(p){var o=document.createElement("option");o.value=p.id;o.textContent=p.name;el.appendChild(o);});
         var ad=document.createElement("option");ad.value="__add";ad.textContent="+ Add player…";el.appendChild(ad);
       }
@@ -445,7 +487,7 @@ window.PP_CLUB = "main";
     else if(S.a>=set.pts-1&&S.b>=set.pts-1) st=S.a===S.b?"Deuce":(S.a>S.b?nm[0]:nm[1])+" has advantage";
     else if(Math.max(S.a,S.b)===set.pts-1) st="Game point";
     else if(S.a+S.b>0) st=nm[sv]+" serves";
-    if(!both()&&!locked()&&!S.over) st=pl().length<2?"Add two players in settings":"Choose two players";
+    if(!both()&&!locked()&&!S.over) st=!pl().length?dbMsg():pl().length<2?"Add two players in settings":"Choose two players";
     if(Date.now()<noteUntil) st=noteTxt;
     $("status").textContent=st;
     $("undo").disabled=hist.length===0;
@@ -545,7 +587,7 @@ window.PP_CLUB = "main";
       next();
       return;
     }
-    if(!both()){openSheet(true);return;}
+    if(!both()){if(pl().length)openSheet(true);else notice(dbMsg());return;}
     hist.push(snap());
     var ps=server();
     if(p===0)S.a++; else S.b++;
@@ -790,7 +832,7 @@ window.PP_CLUB = "main";
   function renderPlayers(){
     var box=$("plist"); box.innerHTML="";
     var ps=pl(), lk=locked();
-    if(!ps.length){var e=document.createElement("div");e.className="empty";e.textContent=cloud?"Loading players…":"No players yet. Add one below.";box.appendChild(e);return;}
+    if(!ps.length){var e=document.createElement("div");e.className="empty";e.textContent=dbState==="ready"?"No players yet. Add one below.":dbMsg()+".";box.appendChild(e);return;}
     ps.forEach(function(p){
       var r=document.createElement("div");r.className="pr";
       var inp=document.createElement("input");inp.value=p.name;inp.maxLength=14;inp.setAttribute("aria-label","Rename "+p.name);inp.setAttribute("enterkeyhint","done");
@@ -815,6 +857,7 @@ window.PP_CLUB = "main";
     var v=$("newp").value.trim();
     if(!v)return;
     if(nameTaken(v)){note("“"+v+"” is already a player.");return;}
+    if(!online()){note(dbMsg()+". Players can't be added yet.");return;}
     var id=api.addPlayer(v);
     $("newp").value="";
     note("Added "+v+".");
@@ -850,15 +893,10 @@ window.PP_CLUB = "main";
   confirm2($("clearlog"),"Clear",function(){api.clearGames();renderLog();});
 
   /* ---------- Start ---------- */
-  loadLocal();
   var savedSel=lj("ppsel",null);
   if(Array.isArray(savedSel))sel=[savedSel[0]||null,savedSel[1]||null];
-  var localSnap=JSON.parse(JSON.stringify(DB));
-  if(!cloud)ensureTwo();
-  saveLocal();
-  validateSel();
   render();
-  if(cloud)startCloud();
+  if(dbState==="connecting")startCloud();
 })();
 </script>
 </body>
