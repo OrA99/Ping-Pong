@@ -13,6 +13,10 @@
 /* Apply the saved theme before first paint. */
 try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}
 </script>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
