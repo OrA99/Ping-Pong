@@ -835,7 +835,8 @@
   function playerSelect(i,cls){
     var box=el("div","pp "+cls), s=el("select"), ps=pl();
     s.setAttribute("aria-label",i?"Second player":"First player");
-    ps.forEach(function(p){var o=el("option",null,p.name);o.value=p.id;s.appendChild(o);});
+    /* The player picked on the other side is left out of this list. */
+    ps.forEach(function(p){if(p.id===vsSel[1-i])return;var o=el("option",null,p.name);o.value=p.id;s.appendChild(o);});
     s.value=vsSel[i];
     box.appendChild(el("span",null,(pname(vsSel[i])||"?")+" ▾"));
     box.appendChild(s);
