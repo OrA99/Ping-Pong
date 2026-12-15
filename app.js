@@ -538,7 +538,7 @@
       S.gid=api.addGame({p1:sel[0],p2:sel[1],n1:nm[0],n2:nm[1],a:S.a,b:S.b,t:Date.now()});
       api.win(wid,1);
       clearTimeout(overT);
-      overT=setTimeout(function(){if(S.over)openOver();},650);
+      overT=setTimeout(function(){if(S.over)openOver(true);},650);
     }
     render();
     callout(ps);
@@ -634,11 +634,61 @@
     else{flipTo($("oh1"),hh[0]);flipTo($("oh2"),hh[1]);}
     $("ovNext").textContent=set.bo===1?"Play again":M.done?"Rematch":"Next game";
   }
-  function openOver(){
+  function openOver(party){
     if(!$("menu").hidden||!$("setup").hidden||!$("stats").hidden||!$("settings").hidden)return;
     fillOver(true);show("over","#ovNext");
+    if(party)confetti(set.bo>1&&M.done);
   }
-  function closeOver(){hide("over");}
+  function closeOver(){hide("over");stopConfetti();}
+
+  /* ---------- Confetti (game-over card) ----------
+     A canvas over everything (no pointer events). Pieces burst up from the card,
+     then flutter down; a match win gets a bigger burst. Off with reduced motion. */
+  var cfRaf=0, cfPieces=[];
+  function stopConfetti(){
+    cancelAnimationFrame(cfRaf);cfRaf=0;cfPieces=[];
+    var c=$("confetti");if(c){c.hidden=true;c.getContext("2d").clearRect(0,0,c.width,c.height);}
+  }
+  function confetti(big){
+    if(calm)return;
+    var c=$("confetti");
+    if(!c){c=el("canvas");c.id="confetti";c.setAttribute("aria-hidden","true");document.body.appendChild(c);}
+    var dpr=Math.min(window.devicePixelRatio||1,2), W=innerWidth, H=innerHeight;
+    c.width=W*dpr;c.height=H*dpr;c.hidden=false;
+    var x=c.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);
+    var cs=getComputedStyle(document.documentElement);
+    var cols=[cs.getPropertyValue("--p1").trim()||"#c8352b",cs.getPropertyValue("--ball").trim()||"#ff9f1c","#ffd27a","#ffffff",cs.getPropertyValue("--p2").trim()||"#2f3640"];
+    var card=document.querySelector("#over .over"), r=card?card.getBoundingClientRect():{left:W/2,top:H/2,width:0};
+    var ox=r.left+r.width/2, oy=r.top+40, n=big?220:130, sc=Math.min(1.25,Math.max(.8,W/420));
+    cfPieces=[];
+    for(var i=0;i<n;i++){
+      var a=-Math.PI/2+(Math.random()-.5)*Math.PI*.95, v=(6+Math.random()*(big?11:8))*sc;
+      cfPieces.push({x:ox+(Math.random()-.5)*r.width*.5,y:oy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,
+        w:(6+Math.random()*6)*sc,h:(9+Math.random()*8)*sc,rot:Math.random()*6.3,vr:(Math.random()-.5)*.35,
+        tilt:Math.random()*6.3,vt:.08+Math.random()*.12,col:cols[i%cols.length],round:Math.random()<.22,d:Math.random()*30});
+    }
+    var t0=performance.now(), last=t0;
+    cancelAnimationFrame(cfRaf);
+    (function frame(now){
+      var dt=Math.min(2.5,(now-last)/16.7);last=now;
+      x.clearRect(0,0,W,H);
+      var alive=0, fade=Math.max(0,Math.min(1,(5200-(now-t0))/900));
+      cfPieces.forEach(function(p){
+        if(p.d>0){p.d-=dt;alive++;return;}
+        p.vy+=.22*dt;p.vx*=Math.pow(.985,dt);p.vy*=Math.pow(.985,dt);
+        if(p.vy>3.2)p.vy=3.2;
+        p.x+=(p.vx+Math.sin(p.tilt)*.8)*dt;p.y+=p.vy*dt;p.rot+=p.vr*dt;p.tilt+=p.vt*dt;
+        if(p.y>H+20)return;
+        alive++;
+        x.save();x.globalAlpha=fade;x.translate(p.x,p.y);x.rotate(p.rot);x.scale(1,Math.cos(p.tilt));
+        x.fillStyle=p.col;
+        if(p.round){x.beginPath();x.arc(0,0,p.w*.45,0,6.3);x.fill();}
+        else x.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+        x.restore();
+      });
+      if(alive&&fade>0)cfRaf=requestAnimationFrame(frame);else stopConfetti();
+    })(t0);
+  }
   $("ovNext").addEventListener("click",primary);
   $("ovUndo").addEventListener("click",undo);
   $("ovChange").addEventListener("click",function(){closeOver();openSetup();});
