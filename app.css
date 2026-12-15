@@ -375,6 +375,50 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .dbs.ok{color:var(--ok)}
 .dbs.ok::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#34c759}
 
+/* ---------- Launch splash ----------
+   Red and black halves slide in, the tiles pop up at 0-0, the gold ball serves onto
+   the red tile and rallies to the black one (each flips to 1: "11"), hops back to its
+   serve spot as on the icon, the name stretches out, then the halves open like doors.
+   About 2.2s; a tap skips it. Timed in app.js from the ball's animation. */
+#splash{position:fixed;inset:0;z-index:50;display:flex;overflow:hidden;background:#000;cursor:pointer;touch-action:manipulation;
+  --th:min(54vw,40vh); --bs:calc(var(--th)*.14);
+  --floor:calc(50vh - var(--th)/2 - var(--bs)/2); --rest:calc(50vh - var(--th)/2 - var(--bs)*1.5)}
+#splash .sh{flex:1;display:grid;place-items:center;position:relative}
+#splash .sh.r{background:var(--red);animation:spInL .5s cubic-bezier(.2,.9,.3,1) both}
+#splash .sh.k{background:var(--blk);animation:spInR .5s cubic-bezier(.2,.9,.3,1) both}
+@keyframes spInL{from{transform:translateX(-100%)}}
+@keyframes spInR{from{transform:translateX(100%)}}
+#splash .num{font-size:calc(var(--th)/1.02);animation:spPop .45s cubic-bezier(.3,1.5,.5,1) .25s both}
+#splash .num.hit{animation:spHit .28s ease-out}
+@keyframes spPop{from{transform:scale(.4);opacity:0}}
+@keyframes spHit{40%{transform:translateY(calc(var(--th)*.04)) scale(.97)}}
+#splash .spo{position:absolute;inset:0;pointer-events:none;transition:opacity .18s}
+#splash .spx{position:absolute;left:0;top:0;width:var(--bs);height:var(--bs);margin:calc(var(--bs)/-2) 0 0 calc(var(--bs)/-2);
+  transform:translateX(25vw);animation:spX 1.1s .45s both}
+#splash .spy{width:100%;height:100%;border-radius:50%;background:var(--gold);box-shadow:0 0 0 calc(var(--bs)*.24) rgba(251,191,36,.3);
+  transform:translateY(var(--rest));animation:spY 1.1s .45s both}
+@keyframes spX{
+  0%,25%{transform:translateX(25vw);animation-timing-function:linear}
+  60%{transform:translateX(75vw);animation-timing-function:cubic-bezier(.3,.6,.4,1)}
+  100%{transform:translateX(25vw)}}
+@keyframes spY{
+  0%{transform:translateY(-12vh);animation-timing-function:cubic-bezier(.5,0,1,1)}
+  25%{transform:translateY(var(--floor));animation-timing-function:cubic-bezier(0,0,.5,1)}
+  42%{transform:translateY(calc(var(--floor) - var(--th)*.9));animation-timing-function:cubic-bezier(.5,0,1,1)}
+  60%{transform:translateY(var(--floor));animation-timing-function:cubic-bezier(0,0,.5,1)}
+  82%{transform:translateY(calc(var(--rest) - var(--th)*.35));animation-timing-function:cubic-bezier(.5,0,.6,1)}
+  100%{transform:translateY(var(--rest))}}
+#splash .spw{position:absolute;left:0;right:0;top:calc(50vh + var(--th)/2 + var(--th)*.15);text-align:center;color:#fff;
+  font:800 calc(var(--th)*.21)/1 var(--fd);letter-spacing:.24em;text-indent:.24em;text-transform:uppercase;
+  animation:spWord .55s cubic-bezier(.2,.9,.3,1) 1.15s both}
+@keyframes spWord{from{clip-path:inset(0 50%);letter-spacing:.7em;text-indent:.7em;opacity:0}}
+#splash.out{background:transparent;pointer-events:none}
+#splash.out .sh.r{animation:spOutL .42s cubic-bezier(.6,0,.8,.4) both}
+#splash.out .sh.k{animation:spOutR .42s cubic-bezier(.6,0,.8,.4) both}
+#splash.out .spo{opacity:0}
+@keyframes spOutL{to{transform:translateX(-100%)}}
+@keyframes spOutR{to{transform:translateX(100%)}}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }

@@ -23,6 +23,13 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
 </head>
 <body>
 
+<!-- Launch splash: the icon played out, then the halves open like doors (app.js removes it). -->
+<div id="splash" aria-hidden="true">
+  <div class="sh r"><span class="num tr" id="sp1"><span class="cards"><span class="flip" data-v="0"><span class="whole"><b>0</b></span></span></span><span class="sr"></span></span></div>
+  <div class="sh k"><span class="num tk" id="sp2"><span class="cards"><span class="flip" data-v="0"><span class="whole"><b>0</b></span></span></span><span class="sr"></span></span></div>
+  <div class="spo"><div class="spx"><div class="spy"></div></div><div class="spw">Ping Pong</div></div>
+</div>
+
 <!-- Court -->
 <main class="court" id="court">
   <section class="half" id="s1" role="button" tabindex="0" aria-label="Add point for red side">

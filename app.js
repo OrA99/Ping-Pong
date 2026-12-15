@@ -1169,6 +1169,33 @@
   if(!SR){$("cmdSec").hidden=true;$("cmdList").hidden=true;}
   if(!SR&&!window.speechSynthesis){$("voiceT").hidden=true;$("voiceGrp").hidden=true;}
 
+  /* ---------- Launch splash ----------
+     Flips the tiles when the ball lands on them and opens the doors at the end.
+     Times follow the ball's CSS animation (delay .45s, 1.1s long): lands at 25% and 60%. */
+  (function(){
+    var sp=$("splash");
+    if(!sp)return;
+    var done=false, timers=[];
+    function hit(id){var n=$(id);flipTo(n,1);n.classList.remove("hit");void n.offsetWidth;n.classList.add("hit");}
+    function finish(){if(sp.parentNode)sp.parentNode.removeChild(sp);}
+    function out(){
+      if(done)return;done=true;
+      timers.forEach(clearTimeout);
+      if(calm){finish();return;}
+      sp.classList.add("out");setTimeout(finish,460);
+    }
+    if(calm){flipTo($("sp1"),1);flipTo($("sp2"),1);timers.push(setTimeout(out,900));}
+    else{
+      var ball=sp.querySelector(".spy"), an=ball.getAnimations?ball.getAnimations()[0]:null;
+      var now=an&&an.currentTime!=null?an.currentTime:performance.now();
+      [[725,function(){hit("sp1");}],[1110,function(){hit("sp2");}],[1850,out]].forEach(function(x){
+        timers.push(setTimeout(x[1],Math.max(0,x[0]-now)));
+      });
+    }
+    sp.addEventListener("pointerdown",out);
+    document.addEventListener("keydown",function k(e){if(!done){out();}document.removeEventListener("keydown",k);});
+  })();
+
   /* ---------- Start ---------- */
   savedSel=lj("ppsel",null);
   if(Array.isArray(savedSel))sel=[savedSel[0]||null,savedSel[1]||null];
