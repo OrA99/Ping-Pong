@@ -27,10 +27,10 @@ Scoreboard for iPhone in three files: `index.html` (markup and the database conf
 - Data flow (the data layer in `app.js`, kept as is through the redesign): `base` = last server copy (also the offline copy `ppcache`), `out` = queue of unsent changes (`ppout`), `DB` = `base` + `out`. Every change goes through `api` -> `act(op)`: queued, applied, `flush()` sends in order (network error: keep and retry every 5s and on `online`, shows the Offline badge; other error: drop, show message, reload). `fetchAll()` waits while changes are queued. Reloads on realtime events, every 20s while visible, and on return to the page.
 - Without config the status says "Database not set up"; with no offline copy and no connection, "Can't reach the database", and scoring and adding players are blocked.
 - Old on-phone data (`ppdb`, or `pprec`/`pplog`/`ppnames`) is uploaded once as one "bulk" change, merged by name. An empty club starts with Player 1 and Player 2.
-- Per-phone preferences in localStorage: selected players (`ppsel`), umpire language (`pplang`), voice (`ppvoice`), and `ppset` {pts, every, wake, cmd, bo, theme}.
-- The game or match in progress is not saved; only finished games are.
+- Per-phone preferences in localStorage: selected players (`ppsel`), game in progress (`ppgame`), umpire language (`pplang`), voice (`ppvoice`), and `ppset` {pts, every, wake, cmd, bo, theme}.
+- The game or match in progress is kept on the phone only (`ppgame`: S, M, undo history, players and rules), saved whenever it changes, and resumed on reload (status "Game resumed"; a finished game reopens the game-over card) if the same players are selected and it is less than 12 hours old. Otherwise the New game sheet opens. Only finished games go to the database.
+- Tap feedback on a half is a white overlay (`.half::before`), not a filter, and the half has no `overflow:hidden`: both made Safari flicker the flipping tiles. Tiles get `translateZ(0)` for a stable layer.
 - Tested with Playwright against the real project using throwaway `__test_…` clubs (cleaned up after): setup, best-of-3 match, undo across a game end, stats tabs, theme, voice commands with a fake SpeechRecognition, portrait and landscape. Realtime can't be checked from the sandbox (no WebSockets through its proxy).
 
 ## Possible next steps
-- Resume an unfinished game after a reload.
 - Per-match history (group games of one match).

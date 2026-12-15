@@ -285,6 +285,28 @@
     return set.every-(t%set.every);
   }
   function snap(){return JSON.stringify({S:S,M:M});}
+  /* The game in progress is kept on this phone (ppgame), so a reload resumes it.
+     Saved whenever it changes; older than 12 hours it is not resumed. */
+  var gameKey="";
+  function saveGame(){
+    var k=JSON.stringify([S,M,hist,sel,set.pts,set.every,set.bo]);
+    if(k===gameKey)return;
+    gameKey=k;
+    lset("ppgame",JSON.stringify({S:S,M:M,hist:hist,sel:sel,pts:set.pts,every:set.every,bo:set.bo,t:Date.now()}));
+  }
+  function loadGame(){
+    var g=lj("ppgame",null);
+    if(!g||!g.S||!g.M||!Array.isArray(g.M.w)||!Array.isArray(g.sel)||!(Date.now()-g.t<12*3600e3))return false;
+    if(!(g.S.a+g.S.b>0||g.M.w[0]+g.M.w[1]>0))return false;
+    if(g.sel[0]!==sel[0]||g.sel[1]!==sel[1])return false;
+    S={a:+g.S.a||0,b:+g.S.b||0,first:g.S.first?1:0,over:!!g.S.over,gid:g.S.gid,wid:g.S.wid};
+    M={w:[+g.M.w[0]||0,+g.M.w[1]||0],done:!!g.M.done};
+    hist=Array.isArray(g.hist)?g.hist.filter(function(x){return typeof x==="string";}):[];
+    if(g.pts===11||g.pts===21)set.pts=g.pts;
+    if([1,2,5].indexOf(g.every)>-1)set.every=g.every;
+    if([1,3,5].indexOf(g.bo)>-1)set.bo=g.bo;
+    return true;
+  }
 
   /* ---------- Flip-clock tiles ---------- */
   var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -406,6 +428,7 @@
     $("offBadge").hidden=!(dbState==="ready"&&(offline||netDown));
     $("undo").disabled=hist.length===0;
     if(!$("over").hidden)fillOver(false);
+    saveGame();
     micUi();
   }
   function changed(){
@@ -1027,8 +1050,13 @@
   /* ---------- Start ---------- */
   savedSel=lj("ppsel",null);
   if(Array.isArray(savedSel))sel=[savedSel[0]||null,savedSel[1]||null];
+  var resumed=loadGame();
   applyTheme();syncVoice();syncLang();
   render();
   if(dbState==="connecting")startDb();
-  openSetup();
+  if(!resumed)openSetup();
+  else{
+    notice(S.over?"Last game restored":"Game resumed");
+    if(S.over)setTimeout(function(){if(S.over)openOver();},600);
+  }
 })();
