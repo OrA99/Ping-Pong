@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Ping Pong Score</title>
-<meta name="claude:search" content="A ping pong scoreboard for the phone. Pick two players and the match length on a setup sheet, then tap a player's half to score; flip-clock tiles show the score and an orange ball marks the server. Games go to 11 or 21, single games or best of 3 or 5, with undo, a game-over card, rankings, head-to-head records, history and player management stored in a Supabase database. Red and charcoal halves, light or dark theme, voice umpire and voice commands.">
+<meta name="claude:search" content="A ping pong scoreboard for the phone. Pick two players and the match length on a setup sheet, then tap a player's half to score; big flip-clock tiles show the score and a gold Serving badge marks the server. Games go to 11 or 21, single games or best of 3 or 5, with undo, a game-over card, rankings, head-to-head records, history and player management stored in a Supabase database. Bold red and black halves in a condensed sports type, light or dark theme, voice umpire and voice commands.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ping Pong">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#e8edf2" id="tc">
+<meta name="theme-color" content="#000000" id="tc">
 <script>
 /* Apply the saved theme before first paint. */
 try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}
@@ -17,6 +17,8 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
 <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/BarlowCondensed-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -24,23 +26,22 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
 <!-- Court -->
 <main class="court" id="court">
   <section class="half" id="s1" role="button" tabindex="0" aria-label="Add point for red side">
-    <div class="who"><span class="nm" id="nm1"><span class="ball" aria-hidden="true"></span><span class="nt">…</span></span></div>
+    <div class="top"><span class="nm" id="nm1"><span class="nt">…</span></span><span class="srv" aria-hidden="true"><b></b>Serving</span><span class="dots" id="dots1" aria-hidden="true"></span></div>
     <div class="score" id="a"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
-    <div class="pips" id="pips1" aria-hidden="true"></div>
+    <div class="foot" aria-hidden="true"><div class="games" id="pips1"></div><span class="side">Red</span><span class="tag"></span></div>
   </section>
   <div class="bar">
-    <button class="ib" id="undo" aria-label="Undo last point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
-    <div class="pill" id="pill" aria-live="polite">
-      <span class="mic" id="mic" hidden aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></span>
-      <span class="pt"><span id="status">…</span><span class="sub" id="statusSub"></span></span>
-      <span class="badge" id="offBadge" hidden>Offline</span>
+    <button class="ib" id="undo" aria-label="Undo last point"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+    <div class="mid" id="pill" aria-live="polite">
+      <div class="k"><span class="mic" id="mic" hidden aria-hidden="true"></span><span id="statusK"></span><span class="badge" id="offBadge" hidden>Offline</span></div>
+      <div class="s"><span id="status">…</span><span class="sub" id="statusSub"></span></div>
     </div>
-    <button class="ib" id="menuBtn" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button class="ib" id="menuBtn" aria-label="Menu" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   </div>
   <section class="half" id="s2" role="button" tabindex="0" aria-label="Add point for black side">
-    <div class="who"><span class="nm" id="nm2"><span class="ball" aria-hidden="true"></span><span class="nt">…</span></span></div>
+    <div class="top"><span class="nm" id="nm2"><span class="nt">…</span></span><span class="srv" aria-hidden="true"><b></b>Serving</span><span class="dots" id="dots2" aria-hidden="true"></span></div>
     <div class="score" id="b"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
-    <div class="pips" id="pips2" aria-hidden="true"></div>
+    <div class="foot" aria-hidden="true"><div class="games" id="pips2"></div><span class="side">Black</span><span class="tag"></span></div>
   </section>
 </main>
 
@@ -48,53 +49,74 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
 <div class="scrim" id="menu" hidden>
   <div class="sheet menu" role="dialog" aria-modal="true" aria-label="Menu">
     <div class="grab"></div>
-    <button class="mi" id="mNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New game</button>
-    <button class="mi" id="mStats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Stats &amp; players</button>
-    <button class="mi" id="mSettings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</button>
-    <button class="mi" id="mVoice" role="switch" aria-checked="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" stroke-width="1.2"/><path d="M15.5 9a4 4 0 0 1 0 6"/></svg><span>Umpire voice</span><span class="tg" aria-hidden="true"></span></button>
+    <button class="mi" id="mNew"><span class="ic" style="background:var(--red)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>New match</button>
+    <button class="mi" id="mStats"><span class="ic" style="background:#a16207"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></span>Stats &amp; players</button>
+    <button class="mi" id="mSettings"><span class="ic" style="background:#64748b"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span>Settings</button>
+    <button class="mi" id="mVoice" role="switch" aria-checked="true"><span class="ic" style="background:#f97316"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg></span><span>Umpire voice</span><span class="tg" aria-hidden="true"></span></button>
   </div>
 </div>
 
-<!-- Match setup -->
-<div class="scrim" id="setup" hidden>
-  <div class="sheet setup" role="dialog" aria-modal="true" aria-labelledby="setupT">
-    <div class="grab sc-full"></div>
-    <div class="sh sc-full"><h2 id="setupT">New game</h2><button class="x" id="setupX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="sc-l"><div class="lbl"><span class="dot r"></span>Red side</div><div class="chips" id="chips0"></div></div>
-    <div class="sc-l"><div class="lbl"><span class="dot k"></span>Black side</div><div class="chips" id="chips1"></div></div>
-    <form class="addrow sc-l" id="setupAdd" hidden autocomplete="off"><input id="setupNew" maxlength="14" placeholder="New player name" aria-label="New player name" enterkeyhint="done"><button class="btn" type="submit">Add</button></form>
-    <div class="note sc-l" id="setupNote" aria-live="polite"></div>
-    <div class="h2h sc-l" id="setupH2h">
-      <div class="tiles small"><span class="num tr" id="sh1"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span><span class="num tk" id="sh2"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span></div>
-      <div class="t"><b id="shT"></b><span id="shS"></span></div>
+<!-- New match -->
+<div class="screen" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="setupT">
+  <div class="scr setup">
+    <div class="hd"><h1 id="setupT">New match</h1><button class="x" id="setupX" aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="colL">
+    <div class="pcs">
+      <button class="pc r" id="pc0" type="button"><span class="av"></span><span class="who"><small>Red side</small><b></b><span></span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <span class="vs" aria-hidden="true">VS</span>
+      <button class="pc k" id="pc1" type="button"><span class="av"></span><span class="who"><small>Black side</small><b></b><span></span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
-    <div class="sc-r"><div class="lbl">First serve</div><div class="seg" id="serveSeg"><button type="button" data-v="0"></button><button type="button" data-v="coin"><span class="coin"></span>Coin flip</button><button type="button" data-v="1"></button></div></div>
-    <div class="sc-r"><div class="lbl">Match</div><div class="seg" data-k="bo"><button type="button" data-v="1">Single game</button><button type="button" data-v="3">Best of 3</button><button type="button" data-v="5">Best of 5</button></div></div>
-    <div class="row2 sc-r">
+    <div class="note" id="setupNote" aria-live="polite"></div>
+    <div class="rec" id="setupH2h"><b id="shT"></b><span id="shS"></span><div class="split" aria-hidden="true"><i id="shA"></i><i id="shB"></i></div></div>
+    </div>
+    <div class="colR">
+    <div><div class="lbl">Format</div><div class="seg" data-k="bo"><button type="button" data-v="1">Single</button><button type="button" data-v="3">Best of 3</button><button type="button" data-v="5">Best of 5</button></div></div>
+    <div class="row2">
       <div><div class="lbl">Game to</div><div class="seg" data-k="pts"><button type="button" data-v="11">11</button><button type="button" data-v="21">21</button></div></div>
       <div><div class="lbl">Serve every</div><div class="seg" data-k="every"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="5">5</button></div></div>
     </div>
-    <button class="cta sc-full" id="start" type="button">Start game</button>
+    <div><div class="lbl">First serve</div><div class="seg" id="serveSeg"><button type="button" data-v="0"></button><button type="button" data-v="coin"><span class="coin"></span>Coin flip</button><button type="button" data-v="1"></button></div></div>
+    <div class="spacer"></div>
+    <button class="cta" id="start" type="button">Start match <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
   </div>
 </div>
 
-<!-- Game over -->
-<div class="scrim soft" id="over" hidden>
-  <div class="over" role="dialog" aria-modal="true" aria-labelledby="ovW">
-    <div class="burst" aria-hidden="true"></div>
-    <div class="ovK" id="ovK"></div>
-    <div class="ovW" id="ovW"></div>
-    <div class="ovS" id="ovS"></div>
-    <div class="mrow"><span class="mn l" id="ovN1"></span><div class="tiles small"><span class="num tr" id="oh1"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span><span class="num tk" id="oh2"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span></div><span class="mn" id="ovN2"></span></div>
-    <button class="cta hot" id="ovNext" type="button">Next game</button>
-    <div class="row2"><button class="ghost" id="ovChange" type="button">Change players</button><button class="ghost" id="ovUndo" type="button">Undo point</button></div>
+<!-- Player picker -->
+<div class="scrim" id="picker" hidden>
+  <div class="sheet picker" role="dialog" aria-modal="true" aria-labelledby="pickT">
+    <div class="grab"></div>
+    <div class="hd"><h2 id="pickT">Red side</h2><button class="x" id="pickX" aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="srch" id="pickSearch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pickQ" type="search" placeholder="Find a player" aria-label="Find a player" autocomplete="off" enterkeyhint="search"></label>
+    <form class="addrow" id="setupAdd" hidden autocomplete="off"><input id="setupNew" maxlength="14" placeholder="New player name" aria-label="New player name" enterkeyhint="done"><button class="btn" type="submit">Add</button></form>
+    <div class="note" id="pickNote" aria-live="polite"></div>
+    <div class="grid" id="pickGrid"></div>
+    <div class="cap" id="pickCap"></div>
+  </div>
+</div>
+
+<!-- Winner -->
+<div class="screen" id="over" hidden role="dialog" aria-modal="true" aria-labelledby="ovW">
+  <div class="victory">
+    <button class="x lite" id="ovX" aria-label="Close and show the court"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="wl">
+      <div class="ovK" id="ovK"></div>
+      <h2 class="ovW" id="ovW"></h2>
+    </div>
+    <div class="wr">
+      <div class="fin" id="ovS"></div>
+      <div class="mrow"><div class="g" id="ovG" aria-hidden="true"></div><b id="ovM"></b><span id="ovH"></span></div>
+      <div class="spacer"></div>
+      <button class="cta" id="ovNext" type="button">Next game</button>
+      <div class="acts"><button class="cta line" id="ovUndo" type="button">Undo point</button><button class="cta line" id="ovChange" type="button">New players</button></div>
+    </div>
   </div>
 </div>
 
 <!-- Stats & players -->
 <div class="panel" id="stats" hidden role="dialog" aria-modal="true" aria-labelledby="statsT">
   <div class="pin">
-    <div class="ph"><h1 id="statsT">Stats</h1><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="hd"><h1 id="statsT">Stats</h1><button class="x" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="rank">Ranking</button><button role="tab" data-tab="vs">Versus</button><button role="tab" data-tab="hist">History</button><button role="tab" data-tab="players">Players</button>
     </div>
@@ -105,43 +127,42 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
 <!-- Settings -->
 <div class="panel" id="settings" hidden role="dialog" aria-modal="true" aria-labelledby="setT">
   <div class="pin">
-    <div class="ph"><h1 id="setT">Settings</h1><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="hd"><h1 id="setT">Settings</h1><button class="x" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 
-    <div class="secT">Appearance</div>
-    <div class="card">
-      <div class="si"><span>Theme</span><div class="seg mini" data-k="theme"><button type="button" data-v="system">Device</button><button type="button" data-v="dark">Dark</button><button type="button" data-v="light">Light</button></div></div>
+    <div class="st">Look</div>
+    <div class="grp">
+      <div class="row"><span class="ic" style="background:#6366f1"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></span><span class="t2">Theme</span><div class="seg mini" data-k="theme"><button type="button" data-v="system">Auto</button><button type="button" data-v="dark">Dark</button><button type="button" data-v="light">Light</button></div></div>
     </div>
 
-    <div class="secT">Umpire voice</div>
-    <div class="card" id="umpCard">
-      <div class="si"><span>Call the score aloud</span><button class="tg" type="button" role="switch" data-t="voice" aria-label="Call the score aloud"></button></div>
-      <div class="si"><span>Language</span><span class="lang" role="group" aria-label="Umpire language"><span class="thumb" aria-hidden="true"></span><button type="button" id="l-en" aria-label="English">🇺🇸</button><button type="button" id="l-he" aria-label="Hebrew">🇮🇱</button></span></div>
+    <div class="st" id="voiceT">Voice</div>
+    <div class="grp" id="voiceGrp">
+      <div class="row" id="umpRow"><span class="ic" style="background:#f97316"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg></span><span class="t2">Umpire calls the score</span><button class="tg" type="button" role="switch" data-t="voice" aria-label="Umpire calls the score"></button></div>
+      <div class="row" id="langRow"><span class="ic" style="background:#0284c7"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><span class="t2">Umpire language</span><div class="seg mini" role="group" aria-label="Umpire language"><button type="button" id="l-en" aria-label="English">EN</button><button type="button" id="l-he" aria-label="Hebrew" lang="he">עב</button></div></div>
+      <div class="row" id="cmdSec"><span class="ic" style="background:#059669"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="t2">Voice commands<small id="cmdh">Say “ping”, then a command. Starts with your first tap.</small></span><button class="tg" type="button" role="switch" data-t="cmd" aria-label="Voice commands"></button></div>
+      <div class="cmds" id="cmdList"><span><em>ping</em> point red</span><span><em>ping</em> point black</span><span><em>ping</em> red serves</span><span><em>ping</em> black serves</span><span><em>ping</em> undo</span><span><em>ping</em> new game</span></div>
     </div>
 
-    <div id="cmdSec">
-      <div class="secT">Voice commands</div>
-      <div class="card">
-        <div class="si"><div><span>Listen during games</span><div class="hint" id="cmdh">Say “ping”, then a command. Starts with your first tap.</div></div><button class="tg" type="button" role="switch" data-t="cmd" aria-label="Voice commands"></button></div>
-        <div class="cmds"><span><em>ping</em> point red</span><span><em>ping</em> point black</span><span><em>ping</em> red serves</span><span><em>ping</em> black serves</span><span><em>ping</em> undo</span><span><em>ping</em> new game</span></div>
-      </div>
-    </div>
-
-    <div class="secT">Game defaults</div>
-    <div class="card">
-      <div class="si"><span>Game to</span><div class="seg mini" data-k="pts"><button type="button" data-v="11">11</button><button type="button" data-v="21">21</button></div></div>
-      <div class="si"><span>Switch serve every</span><div class="seg mini" data-k="every"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="5">5</button></div></div>
-      <div class="si"><span>Match</span><div class="seg mini" data-k="bo"><button type="button" data-v="1">1</button><button type="button" data-v="3">Bo3</button><button type="button" data-v="5">Bo5</button></div></div>
-      <div class="si"><span>Keep screen on</span><button class="tg" type="button" role="switch" data-t="wake" aria-label="Keep screen on"></button></div>
+    <div class="st">Game defaults</div>
+    <div class="grp">
+      <div class="row"><span class="ic" style="background:var(--red)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/></svg></span><span class="t2">Format</span><div class="seg mini" data-k="bo"><button type="button" data-v="1" aria-label="Single game">1</button><button type="button" data-v="3" aria-label="Best of 3">Bo3</button><button type="button" data-v="5" aria-label="Best of 5">Bo5</button></div></div>
+      <div class="row"><span class="ic" style="background:#7c3aed"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M7 5h12v12"/></svg></span><span class="t2">Game to</span><div class="seg mini" data-k="pts"><button type="button" data-v="11">11</button><button type="button" data-v="21">21</button></div></div>
+      <div class="row"><span class="ic" style="background:#a16207"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg></span><span class="t2">Serve every</span><div class="seg mini" data-k="every"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="5">5</button></div></div>
+      <div class="row"><span class="ic" style="background:#64748b"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span><span class="t2">Keep screen on</span><button class="tg" type="button" role="switch" data-t="wake" aria-label="Keep screen on"></button></div>
       <div class="hint pad" id="lockn" hidden>Game rules can be changed between games.</div>
     </div>
 
-    <div class="secT">Data</div>
-    <div class="card">
-      <div class="si"><span>Database</span><span class="dbs" id="sync"></span></div>
-      <div class="si"><span>Reset ranking</span><button class="btn soft" type="button" id="resetRank">Reset</button></div>
-      <div class="si"><span>Clear game history</span><button class="btn soft" type="button" id="clearHist">Clear</button></div>
+    <div class="st">Data</div>
+    <div class="grp">
+      <div class="row"><span class="ic" style="background:#16a34a"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="t2">Database</span><span class="dbs" id="sync"></span></div>
+      <button class="row danger" type="button" id="dangerBtn" aria-expanded="false"><span class="ic" style="background:#dc2626"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span><span class="t2">Reset ranking or history…</span></button>
+      <div class="row sub" id="dangerRows" hidden>
+        <span class="t2">Reset ranking<small>Wins go back to zero</small></span><button class="btn soft" type="button" id="resetRank">Reset</button>
+      </div>
+      <div class="row sub" id="dangerRows2" hidden>
+        <span class="t2">Clear game history<small>Also resets head to head</small></span><button class="btn soft" type="button" id="clearHist">Clear</button>
+      </div>
     </div>
-    <p class="foot">Players, wins and history are shared by everyone using this app. Theme, voice and game settings are saved on this phone.</p>
+    <p class="foot2">Players, wins and history are shared by everyone using this app. Theme, voice and game settings are saved on this phone.</p>
   </div>
 </div>
 

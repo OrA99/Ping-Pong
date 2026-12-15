@@ -254,7 +254,7 @@
 
 
   /* ---------- Game and match ---------- */
-  var selSig="", savedSel=null, flashId=null, winTime=0, preH2h=null, overT=null;
+  var selSig="", savedSel=null, flashId=null, winTime=0, overT=null;
   function names(){return [pname(sel[0])||"Player 1",pname(sel[1])||"Player 2"];}
   function need(){return (set.bo+1)/2;}
   function inMatch(){return set.bo>1&&M.w[0]+M.w[1]>0&&!M.done;}
@@ -402,41 +402,58 @@
     }
     if(S.over){
       if(set.bo>1&&M.done)return [nm[w]+" wins the match",M.w[w]+"–"+M.w[1-w]];
-      return [nm[w]+" wins",set.bo>1?"Game "+gameNo():""];
+      return [nm[w]+" wins",""];
     }
-    if(S.a+S.b===0)return [nm[sv]+" serves first",set.bo>1?"Game "+gameNo()+" · best of "+set.bo:"First to "+set.pts];
+    if(S.a+S.b===0)return [nm[sv]+" serves first",""];
     if(gp>=0)return [matchPoint(gp)?"Match point":"Game point",nm[gp],"gp"];
     if(S.a>=set.pts-1&&S.b>=set.pts-1)return ["Deuce",nm[sv]+" serves"];
     var left=servesLeft();
     return [nm[sv]+" serves",set.every===1?"":left===1?"last serve":left+" left"];
   }
+  /* The small line above the status: game number and format. */
+  function kicker(){
+    if(!both()&&!S.over)return "";
+    if(set.bo>1)return "Game "+(S.over?M.w[0]+M.w[1]:gameNo())+" · Best of "+set.bo;
+    return "Single game · to "+set.pts;
+  }
   function render(){
-    var nm=names(), sv=server(), w=winner(), ready=both();
+    var nm=names(), sv=server(), w=winner(), ready=both(), gp=gamePoint(), live=ready&&!S.over;
+    var deuce=S.a>=set.pts-1&&S.b>=set.pts-1, left=servesLeft();
     flipTo($("a"),S.a); flipTo($("b"),S.b);
     [0,1].forEach(function(i){
-      var h=$("s"+(i+1));
+      var h=$("s"+(i+1)), srv=live&&sv===i;
       h.querySelector(".nt").textContent=pname(sel[i])||(dbState==="ready"?"Choose player":"…");
-      h.classList.toggle("serving",ready&&!S.over&&sv===i);
+      h.classList.toggle("serving",srv);
       h.classList.toggle("win",w===i);
-      h.setAttribute("aria-label",(S.over?"Start next game":"Point for "+nm[i])+", "+(i?"black":"red")+" side");
-      var pp=$("pips"+(i+1)), k=set.bo>1?need():0;
-      if(pp.children.length!==k){pp.innerHTML="";for(var j=0;j<k;j++)pp.appendChild(el("i"));}
-      for(var q=0;q<k;q++)pp.children[q].classList.toggle("on",q<M.w[i]);
+      h.classList.toggle("gp",live&&gp===i);
+      h.querySelector(".tag").textContent=matchPoint(gp)?"Match point":"Game point";
+      h.setAttribute("aria-label",(S.over?"Start next game":"Point for "+nm[i])+", "+(i?"black":"red")+" side"+(srv?", serving":""));
+      /* Serve dots: filled = serves left before it switches (not shown from deuce or with every 1). */
+      var d=$("dots"+(i+1)), k=srv&&set.every>1&&!deuce?set.every:0;
+      if(d.children.length!==k){d.innerHTML="";for(var j=0;j<k;j++)d.appendChild(el("i"));}
+      for(var q=0;q<k;q++)d.children[q].classList.toggle("u",q>=left);
+      /* Games won in this match (best of 3/5 only). */
+      var pp=$("pips"+(i+1)), n=set.bo>1?need():0;
+      if(pp.children.length!==n||!n){pp.textContent=n?"Games":"";for(var m=0;m<n;m++)pp.appendChild(el("i"));}
+      for(var z=0;z<n;z++)pp.children[z].classList.toggle("on",z<M.w[i]);
     });
     var st=statusParts();
+    var kk=kicker().split(" · "), ke=$("statusK");ke.textContent=kk[0];
+    if(kk[1])ke.appendChild(el("span","kb",kk[1]));
     $("status").textContent=st[0];
     $("statusSub").textContent=st[1];
     $("pill").classList.toggle("gp",st[2]==="gp");
     $("offBadge").hidden=!(dbState==="ready"&&(offline||netDown));
     $("undo").disabled=hist.length===0;
-    if(!$("over").hidden)fillOver(false);
+    if(!$("over").hidden)fillOver();
     saveGame();
     micUi();
   }
   function changed(){
     validateSel();render();
     var a=document.activeElement, typing=a&&a.tagName==="INPUT";
-    if(!$("setup").hidden&&!(typing&&$("setup").contains(a)))renderSetup();
+    if(!$("setup").hidden)renderSetup();
+    if(!$("picker").hidden&&!(typing&&$("picker").contains(a)))renderPicker();
     if(!$("stats").hidden&&!(typing&&$("stats").contains(a)))renderStats();
     if(!$("settings").hidden)syncSettings();
   }
@@ -465,29 +482,13 @@
     syncVoice();syncSettings();
     if(voiceOn)say(lang==="he"?"הקול פועל":"Voice on");
   }
-  function syncLang(animate){
-    var seg=$("l-en").parentNode, th=seg.querySelector(".thumb");
-    seg.classList.toggle("he",lang==="he");
-    $("l-en").classList.toggle("on",lang==="en");$("l-he").classList.toggle("on",lang==="he");
-    $("l-en").setAttribute("aria-pressed",String(lang==="en"));$("l-he").setAttribute("aria-pressed",String(lang==="he"));
-    if(animate){th.classList.remove("stretch");void th.offsetWidth;th.classList.add("stretch");}
+  function syncLang(){
+    [["l-en","en"],["l-he","he"]].forEach(function(x){var on=lang===x[1];$(x[0]).classList.toggle("on",on);$(x[0]).setAttribute("aria-pressed",String(on));});
   }
-  (function(){
-    var seg=$("l-en").parentNode, down=false;
-    function pick(e){
-      var r=seg.getBoundingClientRect();
-      var side=(e.clientX-r.left)<r.width/2?"en":"he";
-      if(side!==lang)$("l-"+side).click();
-    }
-    seg.addEventListener("pointerdown",function(e){down=true;try{seg.setPointerCapture(e.pointerId);}catch(x){}pick(e);});
-    seg.addEventListener("pointermove",function(e){if(down)pick(e);});
-    seg.addEventListener("pointerup",function(){down=false;});
-    seg.addEventListener("pointercancel",function(){down=false;});
-  })();
   [["l-en","en"],["l-he","he"]].forEach(function(x){
     $(x[0]).addEventListener("click",function(){
       if(lang===x[1])return;
-      lang=x[1];lset("pplang",lang);syncLang(true);
+      lang=x[1];lset("pplang",lang);syncLang();
       say(lang==="he"?"הקול פועל":"Voice on");
     });
   });
@@ -533,7 +534,6 @@
     if(w>=0){
       S.over=true;winTime=Date.now();
       var nm=names(), wid=sel[w];
-      preH2h=h2h();
       M.w[w]++;
       if(set.bo===1||M.w[w]>=need())M.done=true;
       flashId=wid;S.wid=wid;
@@ -580,38 +580,39 @@
   $("undo").addEventListener("click",undo);
 
   /* ---------- Overlays: shared open/close ---------- */
-  var lastFocus=null;
-  /* Everything behind the open sheet or panel is inert, so Tab and screen
-     readers stay inside it. The topmost one wins: panels, then sheets. */
-  var LAYERS=["settings","stats","setup","menu","over"];
+  /* Everything behind the open sheet or screen is inert, so Tab and screen
+     readers stay inside it. The topmost one wins: panels, picker, then screens. */
+  var LAYERS=["settings","stats","picker","setup","menu","over"];
   function syncInert(){
     var top=null;
     for(var i=0;i<LAYERS.length;i++)if(!$(LAYERS[i]).hidden){top=LAYERS[i];break;}
     $("court").inert=!!top;
     LAYERS.forEach(function(id){$(id).inert=!!top&&id!==top;});
   }
+  /* Each layer remembers what had focus before it opened and gives it back. */
   function show(id,focusSel){
     var o=$(id);
-    if(o.hidden){lastFocus=document.activeElement;o.hidden=false;}
+    if(o.hidden){o._last=document.activeElement;o.hidden=false;}
     syncInert();
     var f=focusSel&&o.querySelector(focusSel);
     if(f)try{f.focus({preventScroll:true});}catch(e){}
   }
   function hide(id){
-    var o=$(id);
+    var o=$(id), lf=o._last;
     if(o.hidden)return;
     o.hidden=true;
     syncInert();
-    if(lastFocus&&document.contains(lastFocus)&&!lastFocus.closest("[hidden]"))try{lastFocus.focus({preventScroll:true});}catch(e){}
+    if(lf&&document.contains(lf)&&!lf.closest("[hidden]")&&!lf.closest("[inert]"))try{lf.focus({preventScroll:true});}catch(e){}
   }
-  ["menu","setup","over"].forEach(function(id){
-    $(id).addEventListener("click",function(e){if(e.target===$(id))(id==="setup"?closeSetup:id==="over"?closeOver:closeMenu)();});
+  ["menu","picker"].forEach(function(id){
+    $(id).addEventListener("click",function(e){if(e.target===$(id))(id==="picker"?closePicker:closeMenu)();});
   });
   document.querySelectorAll("[data-close]").forEach(function(b){b.addEventListener("click",function(){hide(b.closest(".panel").id);});});
   document.addEventListener("keydown",function(e){
     if(e.key!=="Escape")return;
     if(!$("settings").hidden)hide("settings");
     else if(!$("stats").hidden)hide("stats");
+    else if(!$("picker").hidden)closePicker();
     else if(!$("setup").hidden)closeSetup();
     else if(!$("menu").hidden)closeMenu();
     else if(!$("over").hidden)closeOver();
@@ -625,37 +626,48 @@
   $("mStats").addEventListener("click",function(){closeMenu();openStats();});
   $("mSettings").addEventListener("click",function(){closeMenu();openSettings();});
   $("mVoice").addEventListener("click",toggleVoice);
-  if(!window.speechSynthesis){$("mVoice").hidden=true;$("umpCard").hidden=true;}
+  if(!window.speechSynthesis){$("mVoice").hidden=true;$("umpRow").hidden=true;$("langRow").hidden=true;}
 
-  /* ---------- Game over card ---------- */
-  function fillOver(fresh){
+  /* ---------- Winner screen ---------- */
+  function fillOver(){
     var w=winner();
     if(w<0)return;
-    var nm=names(), hi=Math.max(S.a,S.b), lo=Math.min(S.a,S.b), m0=M.w[0], m1=M.w[1], lead=m0>m1?0:1;
-    var k="Game over";
-    if(set.bo>1&&M.done)k="Match · "+Math.max(m0,m1)+"–"+Math.min(m0,m1);
-    else if(set.bo>1)k="Game "+(m0+m1)+" · "+(m0===m1?"Match tied "+m0+"–"+m1:nm[lead]+" leads "+Math.max(m0,m1)+"–"+Math.min(m0,m1));
-    $("ovK").textContent=k;
-    $("ovW").textContent=nm[w]+(set.bo>1&&M.done?" wins the match":" wins");
-    var s=$("ovS");s.innerHTML="";s.appendChild(el("b",null,hi));s.appendChild(document.createTextNode(" – "+lo));
-    $("ovN1").textContent=nm[0];$("ovN2").textContent=nm[1];
+    var nm=names(), hi=Math.max(S.a,S.b), lo=Math.min(S.a,S.b), m0=M.w[0], m1=M.w[1], match=set.bo>1, done=match&&M.done;
+    $("over").classList.toggle("wk",w===1);
+    $("ovK").textContent=match?"Game "+(m0+m1)+" · Best of "+set.bo:"Single game · to "+set.pts;
+    var h=$("ovW");h.innerHTML="";
+    h.appendChild(el("span",null,nm[w]));
+    var e=el("span");e.appendChild(el("em",null,"wins the"));h.appendChild(e);
+    h.appendChild(el("span",null,done?"match":"game"));
+    var s=$("ovS");s.innerHTML="";
+    s.appendChild(numBox("",hi));s.appendChild(el("span","dash","–"));s.appendChild(numBox("lo",lo));
+    s.setAttribute("aria-label","Final score "+hi+" to "+lo);
+    var g=$("ovG");g.innerHTML="";
+    if(match)for(var i=0;i<need();i++)g.appendChild(el("i",i<M.w[w]?"on":null));
     var hh=h2h();
-    if(fresh&&preH2h){
-      var p=preH2h;flipTo($("oh1"),p[0]);flipTo($("oh2"),p[1]);
-      setTimeout(function(){var q=h2h();flipTo($("oh1"),q[0]);flipTo($("oh2"),q[1]);},450);
-    }else if(!fresh){flipTo($("oh1"),hh[0]);flipTo($("oh2"),hh[1]);}
-    else{flipTo($("oh1"),hh[0]);flipTo($("oh2"),hh[1]);}
+    $("ovM").textContent=!match?"Head to head":done?"Match "+M.w[w]+"–"+M.w[1-w]:m0===m1?"Match tied "+m0+"–"+m1:nm[m0>m1?0:1]+" leads "+Math.max(m0,m1)+"–"+Math.min(m0,m1);
+    $("ovH").textContent=match?"Head to head "+hh[w]+"–"+hh[1-w]:nm[w]+" "+hh[w]+"–"+hh[1-w]+" "+nm[1-w];
     $("ovNext").textContent=set.bo===1?"Play again":M.done?"Rematch":"Next game";
+    fitWin();
   }
+  /* The winner's name is as big as fits: long names shrink to the screen width. */
+  function fitWin(){
+    var h=$("ovW");
+    if($("over").hidden)return;
+    Array.prototype.forEach.call(h.children,function(c){c.style.fontSize="";});
+    var max=h.clientWidth, fs=parseFloat(getComputedStyle(h).fontSize);
+    Array.prototype.forEach.call(h.children,function(c){if(max&&c.scrollWidth>max)c.style.fontSize=Math.floor(fs*max/c.scrollWidth)+"px";});
+  }
+  window.addEventListener("resize",fitWin);
   function openOver(party){
-    if(!$("menu").hidden||!$("setup").hidden||!$("stats").hidden||!$("settings").hidden)return;
-    fillOver(true);show("over","#ovNext");
+    if(!$("menu").hidden||!$("setup").hidden||!$("picker").hidden||!$("stats").hidden||!$("settings").hidden)return;
+    show("over","#ovNext");fillOver();
     if(party)confetti(set.bo>1&&M.done);
   }
   function closeOver(){hide("over");stopConfetti();}
 
-  /* ---------- Confetti (game-over card) ----------
-     A canvas over everything (no pointer events). Pieces burst up from the card,
+  /* ---------- Confetti (winner screen) ----------
+     A canvas over everything (no pointer events). Pieces burst up from the name,
      then flutter down; a match win gets a bigger burst. Off with reduced motion. */
   var cfRaf=0, cfPieces=[];
   function stopConfetti(){
@@ -670,9 +682,10 @@
     c.width=W*dpr;c.height=H*dpr;c.hidden=false;
     var x=c.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);
     var cs=getComputedStyle(document.documentElement);
-    var cols=[cs.getPropertyValue("--p1").trim()||"#c8352b",cs.getPropertyValue("--ball").trim()||"#ff9f1c","#ffd27a","#ffffff",cs.getPropertyValue("--p2").trim()||"#2f3640"];
-    var card=document.querySelector("#over .over"), r=card?card.getBoundingClientRect():{left:W/2,top:H/2,width:0};
-    var ox=r.left+r.width/2, oy=r.top+40, n=big?220:130, sc=Math.min(1.25,Math.max(.8,W/420));
+    /* Gold, pale gold, white and the other side's color: all show on the winner's color. */
+    var cols=[cs.getPropertyValue("--gold").trim()||"#fbbf24","#fde68a","#ffffff",winner()===1?(cs.getPropertyValue("--red").trim()||"#d7261e"):"#1b1e24","#fca5a5"];
+    var hw=$("ovW"), r=hw&&!$("over").hidden?hw.getBoundingClientRect():{left:W*.2,top:H*.3,width:W*.6,height:0};
+    var ox=r.left+r.width/2, oy=r.top+r.height/2, n=big?220:130, sc=Math.min(1.25,Math.max(.8,W/420));
     cfPieces=[];
     for(var i=0;i<n;i++){
       var a=-Math.PI/2+(Math.random()-.5)*Math.PI*.95, v=(6+Math.random()*(big?11:8))*sc;
@@ -705,71 +718,51 @@
   $("ovNext").addEventListener("click",primary);
   $("ovUndo").addEventListener("click",undo);
   $("ovChange").addEventListener("click",function(){closeOver();openSetup();});
+  $("ovX").addEventListener("click",closeOver);
 
-  /* ---------- Match setup ---------- */
-  var su=null, setupSig="", snoteT=null;
+  /* ---------- New match screen and player picker ---------- */
+  var su=null, snoteT=null, pnT=null, pickSide=0;
   function setupNote(t){$("setupNote").textContent=t;clearTimeout(snoteT);if(t)snoteT=setTimeout(function(){$("setupNote").textContent="";},3500);}
+  function pickNote(t){$("pickNote").textContent=t;clearTimeout(pnT);if(t)pnT=setTimeout(function(){$("pickNote").textContent="";},3500);}
   function openSetup(){
-    su={sel:[sel[0],sel[1]],first:"coin",bo:set.bo,pts:set.pts,every:set.every,addFor:null};
-    setupSig="";$("setupAdd").hidden=true;setupNote(locked()?"Starting a new game ends the current one.":"");
-    renderSetup();show("setup","#start");
-    [0,1].forEach(function(i){showChip($("chips"+i),true);});
+    su={sel:[sel[0],sel[1]],first:"coin",bo:set.bo,pts:set.pts,every:set.every};
+    setupNote(locked()?"Starting a new match ends the current one.":"");
+    renderSetup();show("setup","#start");$("setup").scrollTop=0;
   }
-  /* Scrolls a side's selected chip into view (to the start when asked). */
-  function showChip(box,start){
-    var c=box.querySelector(".selr,.selk");if(!c)return;
-    var l=c.offsetLeft-box.offsetLeft, r=l+c.offsetWidth;
-    if(start||l-18<box.scrollLeft||r+36>box.scrollLeft+box.clientWidth)box.scrollLeft=Math.max(0,l-18);
-  }
-  function closeSetup(){hide("setup");su=null;}
+  function closeSetup(){closePicker();hide("setup");su=null;}
   $("setupX").addEventListener("click",closeSetup);
   function setupOk(){return !!(su&&DB.players[su.sel[0]]&&DB.players[su.sel[1]]&&su.sel[0]!==su.sel[1]);}
+  /* Picking the other side's player swaps the two sides. */
   function pickSetup(i,id){
     if(su.sel[1-i]===id)su.sel[1-i]=su.sel[i];
     su.sel[i]=id;renderSetup();
   }
+  function byWins(){return pl().sort(function(x,y){return y.wins-x.wins||x.name.localeCompare(y.name);});}
+  function winsTxt(n){return n+(n===1?" win":" wins");}
+  function pinfo(p){var r=record(p.id),n=r.w+r.l;return winsTxt(p.wins)+(n?" · "+Math.round(r.w/n*100)+"%":"");}
   function renderSetup(){
     if(!su)return;
-    var ps=pl().sort(function(x,y){return y.wins-x.wins||x.name.localeCompare(y.name);});
+    var ps=byWins();
     /* Keep the choice valid if a player was deleted meanwhile. */
     [0,1].forEach(function(i){if(!DB.players[su.sel[i]])su.sel[i]=DB.players[sel[i]]&&sel[i]!==su.sel[1-i]?sel[i]:null;});
     [0,1].forEach(function(i){if(!su.sel[i]){for(var j=0;j<ps.length;j++)if(ps[j].id!==su.sel[1-i]){su.sel[i]=ps[j].id;break;}}});
-    var sig=JSON.stringify([ps.map(function(p){return [p.id,p.name];}),su.sel,dbState]);
-    if(sig!==setupSig){
-      setupSig=sig;
-      [0,1].forEach(function(i){
-        var box=$("chips"+i), keep=box.scrollLeft;box.innerHTML="";
-        if(!ps.length){box.appendChild(el("span","note",dbState==="ready"?"No players yet.":dbMsg()));}
-        ps.forEach(function(p){
-          var c=el("button","chip");c.type="button";
-          var me=su.sel[i]===p.id, other=su.sel[1-i]===p.id;
-          if(me)c.classList.add(i?"selk":"selr");
-          if(other)c.classList.add("dis");
-          c.setAttribute("aria-pressed",String(me));
-          c.setAttribute("aria-label",p.name+(other?" (on the other side, tap to swap)":""));
-          c.appendChild(av(p.name));c.appendChild(document.createTextNode(p.name));
-          c.addEventListener("click",function(){pickSetup(i,p.id);});
-          box.appendChild(c);
-        });
-        if(dbState==="ready"){
-          var ad=el("button","chip add","+ New player");ad.type="button";
-          ad.addEventListener("click",function(){su.addFor=i;$("setupAdd").hidden=false;$("setupNew").focus();});
-          box.appendChild(ad);
-        }
-        box.scrollLeft=keep;
-        showChip(box);
-      });
-    }
+    [0,1].forEach(function(i){
+      var c=$("pc"+i), p=DB.players[su.sel[i]];
+      c.querySelector(".av").textContent=p?initials(p.name):"+";
+      c.querySelector(".who b").textContent=p?p.name:dbState==="ready"?"Choose player":dbMsg();
+      c.querySelector(".who > span").textContent=p?pinfo(p):"";
+      c.setAttribute("aria-label",(i?"Black":"Red")+" side: "+(p?p.name+", "+pinfo(p):"no player")+". Change player");
+    });
     var ok=setupOk(), n0=pname(su.sel[0])||"Red", n1=pname(su.sel[1])||"Black";
     $("setupH2h").hidden=!ok;
     if(ok){
-      var v=vsOf(su.sel[0],su.sel[1]);
-      flipTo($("sh1"),v.r[0]);flipTo($("sh2"),v.r[1]);
+      var v=vsOf(su.sel[0],su.sel[1]), tot=v.r[0]+v.r[1];
       $("shT").textContent=leadText(n0,n1,v.r);
       var g=v.last;
       if(g){var gw=g.a>g.b?0:1, d=dayLabel(g.t).toLowerCase();
-        $("shS").textContent="Last game: "+gname(g,gw)+" won "+Math.max(g.a,g.b)+"–"+Math.min(g.a,g.b)+" "+(/^(today|yesterday)$/.test(d)?d:"on "+dayLabel(g.t));}
+        $("shS").textContent="Last: "+gname(g,gw)+" won "+Math.max(g.a,g.b)+"–"+Math.min(g.a,g.b)+" "+(/^(today|yesterday)$/.test(d)?d:"on "+dayLabel(g.t));}
       else $("shS").textContent="No games between them yet";
+      $("shA").style.width=(tot?v.r[0]/tot*100:50)+"%";$("shB").style.width=(tot?v.r[1]/tot*100:50)+"%";
     }
     var sb0=$("serveSeg").children;
     sb0[0].textContent=n0;sb0[2].textContent=n1;
@@ -779,6 +772,44 @@
       sg.querySelectorAll("button").forEach(function(b){var on=b.getAttribute("data-v")===String(su[k]);b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
     });
     $("start").disabled=!ok;
+  }
+  [0,1].forEach(function(i){$("pc"+i).addEventListener("click",function(){openPicker(i);});});
+  function openPicker(i){
+    if(!su)return;
+    pickSide=i;$("pickQ").value="";$("setupAdd").hidden=true;pickNote("");
+    renderPicker();show("picker",".pt.selr,.pt.selk,#pickX");
+  }
+  function closePicker(){hide("picker");}
+  $("pickX").addEventListener("click",closePicker);
+  $("pickQ").addEventListener("input",function(){renderPicker();});
+  var CHECK='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+  var PLUS='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  function renderPicker(){
+    if(!su)return;
+    var i=pickSide, other=i?"Red":"Black", ps=byWins(), q=$("pickQ").value.trim().toLowerCase(), g=$("pickGrid");
+    $("pickT").textContent=(i?"Black":"Red")+" side";
+    $("pickSearch").hidden=ps.length<7;
+    g.innerHTML="";
+    if(!ps.length)g.appendChild(el("div","note",dbState==="ready"?"No players yet.":dbMsg()+"."));
+    ps.forEach(function(p){
+      if(q&&p.name.toLowerCase().indexOf(q)<0)return;
+      var me=su.sel[i]===p.id, oth=su.sel[1-i]===p.id;
+      var b=el("button","pt"+(me?(i?" selk":" selr"):"")+(oth?" oth":""));b.type="button";
+      if(me){var ck=el("span","ck");ck.innerHTML=CHECK;b.appendChild(ck);}
+      if(oth)b.appendChild(el("span","badge"+(i?" r":""),other));
+      b.appendChild(av(p.name));b.appendChild(el("b",null,p.name));b.appendChild(el("span",null,winsTxt(p.wins)));
+      b.setAttribute("aria-pressed",String(me));
+      b.setAttribute("aria-label",p.name+", "+winsTxt(p.wins)+(oth?", on the "+other.toLowerCase()+" side: picking swaps the sides":""));
+      b.addEventListener("click",function(){pickSetup(i,p.id);closePicker();});
+      g.appendChild(b);
+    });
+    if(dbState==="ready"){
+      var ad=el("button","pt add");ad.type="button";
+      var a=el("span","av");a.innerHTML=PLUS;ad.appendChild(a);ad.appendChild(el("b",null,"New player"));ad.appendChild(el("span",null,"\u00a0"));
+      ad.addEventListener("click",function(){$("setupAdd").hidden=false;$("setupNew").focus();});
+      g.appendChild(ad);
+    }
+    $("pickCap").textContent="Picking the "+other.toLowerCase()+" player swaps the sides.";
   }
   $("serveSeg").addEventListener("click",function(e){
     var b=e.target.closest("button");if(!b||!su)return;
@@ -791,11 +822,11 @@
     e.preventDefault();
     var v=$("setupNew").value.trim();
     if(!v||!su)return;
-    if(nameTaken(v)){setupNote("“"+v+"” is already a player.");return;}
-    if(!online()){setupNote(dbMsg()+". Players can't be added yet.");return;}
-    var id=api.addPlayer(v), i=su.addFor==null?0:su.addFor;
+    if(nameTaken(v)){pickNote("“"+v+"” is already a player.");return;}
+    if(!online()){pickNote(dbMsg()+". Players can't be added yet.");return;}
+    var id=api.addPlayer(v);
     $("setupNew").value="";$("setupAdd").hidden=true;$("setupNew").blur();
-    pickSetup(i,id);setupNote("Added "+v+".");
+    pickSetup(pickSide,id);closePicker();setupNote("Added "+v+".");
   });
   $("start").addEventListener("click",function(){
     if(!setupOk())return;
@@ -824,24 +855,46 @@
     var body=$("tabBody");body.innerHTML="";
     ({rank:renderRank,vs:renderVs,hist:renderHist,players:renderPlayers})[tab](body);
   }
+  /* Wins (true) and losses of a player's last five games, oldest first. */
+  function form(id){
+    var r=[];
+    for(var k=0;k<DB.games.length&&r.length<5;k++){var g=DB.games[k];if(g.p1!==id&&g.p2!==id)continue;r.push((g.a>g.b?g.p1:g.p2)===id);}
+    return r.reverse();
+  }
+  var CROWN='<svg class="i crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>';
   function renderRank(body){
     var ps=pl().map(function(p){var r=record(p.id),n=r.w+r.l;p.gw=r.w;p.gl=r.l;p.rate=n?r.w/n:0;p.n=n;return p;})
       .sort(function(x,y){return y.wins-x.wins||y.rate-x.rate||x.name.localeCompare(y.name);});
     if(!ps.length){body.appendChild(emptyCard(dbState==="ready"?"No players yet.":dbMsg()+"."));return;}
-    var card=el("div","card");
+    if(ps.length>1){
+      var pod=el("div","podium");pod.setAttribute("aria-hidden","true");
+      [1,0,2].forEach(function(k){
+        var p=ps[k], d=el("div","pod p"+(k+1)+(p?"":" none"));
+        if(p){
+          if(!k){var cw=el("span");cw.innerHTML=CROWN;d.appendChild(cw.firstChild);}
+          d.appendChild(av(p.name));d.appendChild(el("b",null,p.name));
+          var bk=el("div","blk");bk.appendChild(el("strong",null,p.wins));bk.appendChild(el("span",null,p.wins===1?"win":"wins"));d.appendChild(bk);
+        }
+        pod.appendChild(d);
+      });
+      body.appendChild(pod);
+    }
+    var list=el("div","list");
     ps.forEach(function(p,i){
-      var r=el("div","lr"+(i===0&&p.wins>0?" top":"")+(p.id===flashId?" flash":""));
+      var r=el("div","li"+(i===0&&p.wins>0?" top":"")+(p.id===flashId?" flash":""));
       r.appendChild(el("span","rk",i+1));r.appendChild(av(p.name));
-      var mid=el("div","mid");mid.appendChild(el("b",null,p.name));
-      mid.appendChild(el("span",null,p.n?p.gw+"–"+p.gl+" · "+Math.round(p.rate*100)+"%":"No games yet"));
-      var bar=el("div","bar2"),fill=el("i");fill.style.width=Math.round(p.rate*100)+"%";bar.appendChild(fill);mid.appendChild(bar);
-      r.appendChild(mid);r.appendChild(el("span","w",p.wins));
-      r.setAttribute("aria-label",(i+1)+". "+p.name+", "+p.wins+(p.wins===1?" win":" wins"));
-      card.appendChild(r);
+      var m=el("div","m");m.appendChild(el("b",null,p.name));
+      m.appendChild(el("span",null,p.n?p.gw+"–"+p.gl+" · "+Math.round(p.rate*100)+"%":"No games yet"));
+      var f=form(p.id);
+      if(f.length){var fm=el("div","form");f.forEach(function(x){fm.appendChild(el("i",x?null:"l"));});m.appendChild(fm);}
+      r.appendChild(m);r.appendChild(el("span","w",p.wins));
+      var fw=f.filter(Boolean).length;
+      r.setAttribute("aria-label",(i+1)+". "+p.name+", "+winsTxt(p.wins)+(f.length?", won "+fw+" of the last "+f.length:""));
+      list.appendChild(r);
     });
     flashId=null;
-    body.appendChild(card);
-    body.appendChild(el("div","cap","Ranked by wins, then win rate. Win–loss and rate come from the game history."));
+    body.appendChild(list);
+    body.appendChild(el("div","cap","Ranked by wins, then win rate. Bars show the last 5 games: green is a win."));
   }
   function playerSelect(i,cls){
     var box=el("div","pp "+cls), s=el("select"), ps=pl();
@@ -870,15 +923,14 @@
     [0,1].forEach(function(i){if(!vsSel[i]){for(var j=0;j<ps.length;j++)if(ps[j].id!==vsSel[1-i]){vsSel[i]=ps[j].id;break;}}});
     var v=vsOf(vsSel[0],vsSel[1]), n0=pname(vsSel[0]), n1=pname(vsSel[1]), tot=v.r[0]+v.r[1];
     var card=el("div","card"), pk=el("div","pick2");
-    pk.appendChild(playerSelect(0,"r"));pk.appendChild(el("span","vs","vs"));pk.appendChild(playerSelect(1,"k"));
+    pk.appendChild(playerSelect(0,"r"));pk.appendChild(el("span","vs","VS"));pk.appendChild(playerSelect(1,"k"));
     card.appendChild(pk);
-    var big=el("div","big"), t0=el("div","tiles"), t1=el("div","tiles");
+    var big=el("div","bigvs"), t0=el("div","tiles"), t1=el("div","tiles");
     t0.appendChild(numBox("tr",v.r[0]));t1.appendChild(numBox("tk",v.r[1]));
     big.appendChild(t0);big.appendChild(el("span","dash","–"));big.appendChild(t1);
     big.setAttribute("aria-label",n0+" "+v.r[0]+", "+n1+" "+v.r[1]);
     card.appendChild(big);
     var sp=el("div","split"),a=el("i"),b=el("i");
-    a.style.background="var(--p1)";b.style.background="var(--p2)";
     a.style.width=(tot?v.r[0]/tot*100:0)+"%";b.style.width=(tot?v.r[1]/tot*100:0)+"%";
     sp.appendChild(a);sp.appendChild(b);card.appendChild(sp);
     card.appendChild(el("div","vsum",tot?leadText(n0,n1,v.r)+" · "+tot+(tot===1?" game":" games"):"No games between them yet"));
@@ -950,7 +1002,7 @@
     var r=document.documentElement;
     if(set.theme==="system")r.removeAttribute("data-theme");else r.setAttribute("data-theme",set.theme);
     var bg=getComputedStyle(r).getPropertyValue("--bg").trim();
-    $("tc").setAttribute("content",bg||"#e8edf2");
+    $("tc").setAttribute("content",bg||"#000000");
   }
   if(mq){if(mq.addEventListener)mq.addEventListener("change",applyTheme);else if(mq.addListener)mq.addListener(applyTheme);}
   var CMD_HINT=$("cmdh").textContent;
@@ -989,6 +1041,11 @@
       if(t==="wake"){set.wake=!set.wake;if(set.wake)wake();else unwake();}
       saveSet();syncSettings();
     });
+  });
+  $("dangerBtn").addEventListener("click",function(){
+    var open=$("dangerRows").hidden;
+    $("dangerRows").hidden=$("dangerRows2").hidden=!open;
+    $("dangerBtn").setAttribute("aria-expanded",String(open));
   });
   confirm2($("resetRank"),"Reset",function(){api.resetWins();});
   confirm2($("clearHist"),"Clear",function(){api.clearGames();});
@@ -1109,7 +1166,8 @@
     if(recOn&&!wantListen())hush();
     micUi();
   },1000);
-  if(!SR)$("cmdSec").hidden=true;
+  if(!SR){$("cmdSec").hidden=true;$("cmdList").hidden=true;}
+  if(!SR&&!window.speechSynthesis){$("voiceT").hidden=true;$("voiceGrp").hidden=true;}
 
   /* ---------- Start ---------- */
   savedSel=lj("ppsel",null);
