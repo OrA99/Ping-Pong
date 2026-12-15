@@ -1,6 +1,6 @@
 # Ping Pong Score
 
-A ping pong scoreboard for the phone in a single `index.html`. Pick two players, tap a half to score (or say "ping, point red"), and the leaderboard and history update.
+A ping pong scoreboard for the phone: `index.html`, `app.css` and `app.js`, no build step. Pick two players and the match length, tap a half to score (or say "ping, point red"), and the rankings, head-to-head records and history update. Single games or best of 3 or 5, light or dark theme.
 
 ## Database
 
@@ -11,4 +11,4 @@ Players, wins and history are stored in a Supabase database, shared by every pho
 - Free Supabase projects pause after about a week without use. If the app can't reach the database after a break, open the Supabase dashboard and restore the project.
 - There are no logins: anyone with the app's link can add players and record games.
 
-Open the page over https (for example GitHub Pages) so voice commands work.
+It is hosted on Vercel, which deploys every push to `main`. Voice commands need https, which Vercel provides.

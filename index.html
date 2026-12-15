@@ -3,218 +3,144 @@
 <head>
 <meta charset="utf-8">
 <title>Ping Pong Score</title>
-<meta name="claude:search" content="A ping pong scoreboard for games to 11, win by 2. Tap a player’s half to add a point; a ball marker shows who serves, switching every five points. Pick players from a managed player list; tracks lifetime wins on a leaderboard, stored in a Supabase database, keeps a history of finished games, and has settings for 11 or 21 points and the serve interval, with undo and new game. Red and charcoal paddle colors, works in portrait and landscape on a phone.">
+<meta name="claude:search" content="A ping pong scoreboard for the phone. Pick two players and the match length on a setup sheet, then tap a player's half to score; flip-clock tiles show the score and an orange ball marks the server. Games go to 11 or 21, single games or best of 3 or 5, with undo, a game-over card, rankings, head-to-head records, history and player management stored in a Supabase database. Red and charcoal halves, light or dark theme, voice umpire and voice commands.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ping Pong">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<style>
-:root{
-  color-scheme:light;
-  --bg:#e8edf2; --ink:#1b2430; --muted:#5d6b7b; --strip:#ffffff; --line:#cfd8e1;
-  --p1:#c8352b; --p2:#2f3640; --onp:#ffffff; --ball:#ff9f1c;
-  box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px);
-  padding-bottom:env(safe-area-inset-bottom,0px);
-  padding-left:env(safe-area-inset-left,0px);
-  padding-right:env(safe-area-inset-right,0px);
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    color-scheme:dark;
-    --bg:#0f1318; --ink:#eef2f6; --muted:#97a4b3; --strip:#1a2028; --line:#2a323c;
-    --p1:#b02c24; --p2:#3b4450;
-  }
-}
-:root[data-theme="dark"]{
-  color-scheme:dark;
-  --bg:#0f1318; --ink:#eef2f6; --muted:#97a4b3; --strip:#1a2028; --line:#2a323c;
-  --p1:#b02c24; --p2:#3b4450;
-}
-html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
-*,*::before,*::after{box-sizing:border-box}
-body{margin:0;height:100%;background:var(--bg);color:var(--ink);
-  font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;
-  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;overflow:hidden}
-.app{height:100%;display:flex;flex-direction:column;gap:10px;padding:10px}
-.side{flex:1;min-height:0;border-radius:28px;background:var(--c);color:var(--onp);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;
-  cursor:pointer;transition:transform .08s ease;touch-action:manipulation}
-.side:active{transform:scale(.985)}
-.side.win{outline:4px solid var(--ball);outline-offset:-4px}
-#s1{--c:var(--p1)} #s2{--c:var(--p2)}
-.name{position:absolute;top:16px;left:0;right:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
-.name select{-webkit-appearance:none;appearance:none;background:transparent;border:0;color:inherit;font:inherit;font-size:20px;font-weight:600;
-  text-align:center;text-align-last:center;width:min(200px,50vw);padding:6px 22px;border-radius:10px;opacity:.9;cursor:pointer;text-overflow:ellipsis;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' opacity='.75'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:right 6px center}
-.name select option{color:#1b2430;background:#fff}
-.name select:disabled{pointer-events:none;background-image:none;color:inherit;opacity:.9}
-.name select:focus-visible{outline:2px solid var(--onp);outline-offset:2px}
-.ball{border:0;padding:0;position:relative;pointer-events:none;justify-self:end;margin-right:6px;width:16px;height:16px;border-radius:50%;background:var(--ball);flex:none;
-  box-shadow:0 0 0 3px rgba(255,255,255,.35);opacity:0;transform:scale(.4);transition:.2s}
-.side.serving .ball{opacity:1;transform:scale(1)}
-.ball::after{content:"";position:absolute;inset:-14px}
-.side.pick .ball{width:22px;height:22px;pointer-events:auto;cursor:pointer;opacity:.7;transform:scale(1);background:transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.9);animation:pulse 1.3s ease-in-out infinite}
-@keyframes pulse{50%{transform:scale(1.22)}}
-.side.pick.serving .ball{opacity:1;background:var(--ball);box-shadow:0 0 0 3px rgba(255,255,255,.35)}
-.score{font-size:min(16vh,32vw);line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
-/* Flip-clock score: one tile per digit, a shade darker than the player's color, split across the middle. */
-.cards{display:flex;gap:.06em}
-.flip{position:relative;display:block;width:.86em;height:1.14em;border-radius:.1em;perspective:7em;box-shadow:0 .03em .09em rgba(0,0,0,.3)}
-.flip .h{position:absolute;left:0;right:0;height:50%;overflow:hidden;background-color:var(--c);-webkit-backface-visibility:hidden;backface-visibility:hidden}
-.flip .t{top:0;border-radius:.1em .1em 0 0;background-image:linear-gradient(rgba(0,0,0,.14),rgba(0,0,0,.2))}
-.flip .b{bottom:0;border-radius:0 0 .1em .1em;background-image:linear-gradient(rgba(0,0,0,.24),rgba(0,0,0,.3))}
-.flip .h b{display:block;font-size:.8em;height:1.425em;line-height:1.425em;text-align:center;font-weight:800}
-.flip .b b{transform:translateY(-50%)}
-.flip::after{content:"";position:absolute;left:0;right:0;top:50%;height:max(2px,.024em);transform:translateY(-50%);background:var(--c);z-index:3}
-.flip .ft{z-index:2;transform-origin:50% 100%;animation:ftop .15s ease-in forwards}
-.flip .fb{z-index:2;transform-origin:50% 0;transform:rotateX(90deg);animation:fbot .15s ease-out .15s forwards}
-@keyframes ftop{to{transform:rotateX(-90deg)}}
-@keyframes fbot{to{transform:rotateX(0)}}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.hint{position:absolute;bottom:10px;font-size:13px;opacity:.6}
-.strip{background:var(--strip);border:1px solid var(--line);border-radius:22px;padding:10px 12px;
-  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
-.mid{text-align:center}
-/* Head-to-head tally: small flip tiles in each player's color. */
-.tally{display:inline-flex;align-items:center;gap:8px;font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;padding:2px 0}
-.tally .num{color:var(--onp)}
-.tally .dash{color:var(--muted);font-size:18px}
-.tally .flip::after{height:1px}
-#ta{--c:var(--p1)} #tb{--c:var(--p2)}
-.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:20;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))}
-.sheet.open{display:flex}
-.panel{background:var(--strip);color:var(--ink);border:1px solid var(--line);border-radius:24px;width:100%;max-width:420px;max-height:100%;display:flex;flex-direction:column;padding:16px;gap:12px}
-.panel h2{margin:0;font-size:20px}
-#list{overflow-y:auto;display:flex;flex-direction:column;gap:8px;color:var(--muted);font-size:15px}
-.row{display:flex;align-items:center;gap:8px;color:var(--ink)}
-.row .nm{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row .w{font-weight:800;font-variant-numeric:tabular-nums;min-width:28px;text-align:right}
-.row button.ctl{padding:8px 10px;font-size:14px}
-.acts{display:flex;gap:8px}
-.ph{display:flex;align-items:center;justify-content:space-between}
-.pbody{overflow-y:auto;display:flex;flex-direction:column;gap:6px;min-height:0}
-.set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;font-size:16px}
-.pills{display:inline-flex;background:var(--bg);border-radius:999px;padding:3px;gap:2px;transition:opacity .2s}
-.pills button{font:inherit;font-size:15px;font-weight:600;color:var(--muted);background:transparent;border:0;border-radius:999px;padding:7px 14px;min-width:44px;cursor:pointer;touch-action:manipulation;transition:background .2s,color .2s}
-.pills button.on{background:var(--ink);color:var(--bg)}
-.pills button:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
-.pills.lock{opacity:.4;pointer-events:none}
-.hd{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:12px;border-top:1px solid var(--line);font-weight:700;font-size:16px}
-.lg{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:15px;border-bottom:1px solid var(--line)}
-.lg .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lg .sc{font-weight:800;font-variant-numeric:tabular-nums}
-.empty{color:var(--muted);font-size:14px;padding:6px 0}
-.dflt{align-self:flex-start;margin-top:6px}
-.pr{display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}
-.pr input{flex:1;min-width:0;font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:10px;padding:8px}
-.pr input:focus{border-color:var(--line);background:var(--bg);outline:none}
-.pr .w{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.pr .link:disabled{opacity:.35;cursor:default;text-decoration:none}
-.addp{display:flex;gap:8px;margin-top:8px}
-.addp input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-.addp input:focus-visible{outline:3px solid var(--ball);outline-offset:1px}
-.addp .ctl{padding:10px 16px}
-.note{font-size:13px;color:var(--muted);min-height:18px}
-.muted{color:var(--muted);font-size:14px;text-align:right}
-.lb{grid-column:1/-1;border-top:1px solid var(--line);padding-top:8px}
-.lbh{display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-bottom:4px}
-.link{font:inherit;font-size:13px;color:var(--muted);background:none;border:0;padding:4px 0;cursor:pointer;text-decoration:underline}
-.tools{display:flex;align-items:center;gap:6px}
-.ttl{display:inline-flex;align-items:center;gap:12px;white-space:nowrap}
-#reset{min-width:46px;text-align:left}
-.seg{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:999px;padding:3px;box-shadow:inset 0 1px 3px rgba(0,0,0,.22);touch-action:none;cursor:pointer}
-.seg button{position:relative;z-index:1;border:0;background:transparent;border-radius:999px;font-size:18px;line-height:1;padding:6px 14px;cursor:pointer;opacity:.55;transition:opacity .3s}
-.seg button.on{opacity:1}
-.thumb{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:999px;
-  background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.7));
-  -webkit-backdrop-filter:blur(6px) saturate(1.6);backdrop-filter:blur(6px) saturate(1.6);
-  box-shadow:0 3px 10px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(0,0,0,.06);
-  transition:transform .55s cubic-bezier(.3,1.2,.5,1)}
-.seg.he .thumb{transform:translateX(100%)}
-.thumb.stretch{animation:liquid .55s ease}
-@keyframes liquid{0%{scale:1 1}35%{scale:1.14 .93}100%{scale:1 1}}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .thumb{background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.14));box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35)}}
-:root[data-theme="dark"] .thumb{background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.14));box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35)}
-.ico{display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--ink);padding:5px;border-radius:50%;cursor:pointer;touch-action:manipulation;transition:color .2s,background .2s}
-.ico:active{background:var(--bg)}
-.ico[aria-pressed="false"]{color:var(--muted)}
-.seg button:focus-visible,.ico:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
-#list{height:82px;gap:2px;font-size:14px}
-.row{padding:4px 8px;border-radius:10px;gap:10px}
-.row .rk{width:18px;color:var(--muted);font-variant-numeric:tabular-nums}
-.row.p1{box-shadow:inset 4px 0 0 var(--p1)}
-.row.p2{box-shadow:inset 4px 0 0 var(--p2)}
-.row.flash{animation:flash 1.4s ease}
-@keyframes flash{0%{background:var(--ball)}100%{background:transparent}}
-.status{font-size:13px;color:var(--muted);min-height:18px;margin-top:2px}
-.mic{display:inline-flex;vertical-align:-1px;margin-right:4px;color:var(--muted);opacity:.7}
-.mic[hidden]{display:none}
-.mic.awake{color:var(--ball);opacity:1;animation:pulse 1s ease-in-out infinite}
-.cmdh{font-size:13px;color:var(--muted);line-height:1.4;margin-top:-4px}
-button.ctl{font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:transparent;
-  border:1px solid var(--line);border-radius:14px;padding:12px 8px;cursor:pointer;touch-action:manipulation}
-button.ctl:active{background:var(--line)}
-button.ctl:disabled{opacity:.35}
-button.ctl.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button.ctl:focus-visible,.side:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
-@media (orientation:landscape){
-  .app{flex-direction:row}
-  .side{flex:1 1 0;min-width:0}
-  .score{font-size:min(36vh,15vw)}
-  .name{top:12px}
-  .name select{font-size:18px;width:min(200px,26vw)}
-  .hint{display:none}
-  .strip{flex:0 0 230px;min-height:0;grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr);align-content:stretch;gap:10px;padding:10px}
-  .mid{order:-1;grid-column:1/-1}
-  .lb{display:flex;flex-direction:column;min-height:0}
-  .lbh{flex:none}
-  #list{flex:1;min-height:0;height:auto;max-height:none}
-}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-</style>
+<meta name="theme-color" content="#e8edf2" id="tc">
+<script>
+/* Apply the saved theme before first paint. */
+try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}
+</script>
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div class="app">
-  <div class="side" id="s1" role="button" tabindex="0" aria-label="Add point for player 1">
-    <div class="name"><button class="ball" aria-label="Player 1 serves first"></button><select id="n1" aria-label="Player 1"></select></div>
+
+<!-- Court -->
+<main class="court" id="court">
+  <section class="half" id="s1" role="button" tabindex="0" aria-label="Add point for red side">
+    <div class="who"><span class="nm" id="nm1"><span class="ball" aria-hidden="true"></span><span class="nt">…</span></span></div>
     <div class="score" id="a"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
-    <div class="hint">Tap to score</div>
-  </div>
-  <div class="strip">
-    <button class="ctl" id="undo">Undo</button>
-    <div class="mid"><div class="tally" id="tally" title="Wins against each other"><span class="num" id="ta"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span><span class="dash" aria-hidden="true">–</span><span class="num" id="tb"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span></div><div class="status"><span class="mic" id="mic" hidden aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></span><span id="status">First to 11</span></div></div>
-    <button class="ctl" id="next">New game</button>
-    <div class="lb" aria-live="polite"><div class="lbh"><span class="ttl">Leaderboard<button class="link" id="reset">Reset</button></span><span class="tools"><span class="seg" role="group" aria-label="Umpire language"><span class="thumb" aria-hidden="true"></span><button id="l-en" aria-label="English umpire">🇺🇸</button><button id="l-he" aria-label="Hebrew umpire">🇮🇱</button></span><button class="ico" id="voice" aria-label="Voice on" aria-pressed="true"></button><button class="ico" id="gear" aria-label="Settings and history"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></span></div><div id="list"></div></div>
-  </div>
-  <div class="side" id="s2" role="button" tabindex="0" aria-label="Add point for player 2">
-    <div class="name"><button class="ball" aria-label="Player 2 serves first"></button><select id="n2" aria-label="Player 2"></select></div>
-    <div class="score" id="b"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
-    <div class="hint">Tap to score</div>
-  </div>
-</div>
-<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t">
-  <div class="panel">
-    <div class="ph"><h2 id="sheet-t">Settings</h2><button class="link" id="close">Done</button></div>
-    <div class="pbody">
-      <div class="set"><span>Points per game</span><span class="pills" data-k="pts"><button data-v="11">11</button><button data-v="21">21</button></span></div>
-      <div class="set"><span>Switch serve every</span><span class="pills" data-k="every"><button data-v="1">1</button><button data-v="2">2</button><button data-v="5">5</button></span></div>
-      <div class="set"><span>Keep screen on</span><span class="pills" data-k="wake"><button data-v="1">On</button><button data-v="0">Off</button></span></div>
-      <div class="set" id="cmdrow"><span>Voice commands</span><span class="pills" data-k="cmd"><button data-v="1">On</button><button data-v="0">Off</button></span></div>
-      <div class="cmdh" id="cmdh">During a game, say “ping”, then: point red · point black · red serves · black serves (at 0–0) · undo · new game.</div>
-      <div class="empty" id="lockn" style="display:none">Points and serve interval can be changed between games.</div>
-      <div class="set"><span>Data</span><span class="muted" id="sync"></span></div>
-      <button class="link dflt" id="defaults">Restore defaults</button>
-      <div class="hd"><span>Players</span></div>
-      <div id="plist"></div>
-      <form class="addp" id="addf" autocomplete="off"><input id="newp" maxlength="14" placeholder="New player name" aria-label="New player name" enterkeyhint="done"><button class="ctl" type="submit">Add</button></form>
-      <div class="note" id="pnote" aria-live="polite"></div>
-      <div class="hd"><span>History</span><button class="link" id="clearlog">Clear</button></div>
-      <div id="log"></div>
+    <div class="pips" id="pips1" aria-hidden="true"></div>
+  </section>
+  <div class="bar">
+    <button class="ib" id="undo" aria-label="Undo last point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <div class="pill" id="pill" aria-live="polite">
+      <span class="mic" id="mic" hidden aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg></span>
+      <span class="pt"><span id="status">…</span><span class="sub" id="statusSub"></span></span>
+      <span class="badge" id="offBadge" hidden>Offline</span>
     </div>
+    <button class="ib" id="menuBtn" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+  <section class="half" id="s2" role="button" tabindex="0" aria-label="Add point for black side">
+    <div class="who"><span class="nm" id="nm2"><span class="ball" aria-hidden="true"></span><span class="nt">…</span></span></div>
+    <div class="score" id="b"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
+    <div class="pips" id="pips2" aria-hidden="true"></div>
+  </section>
+</main>
+
+<!-- Menu -->
+<div class="scrim" id="menu" hidden>
+  <div class="sheet menu" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="grab"></div>
+    <button class="mi" id="mNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New game</button>
+    <button class="mi" id="mStats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Stats &amp; players</button>
+    <button class="mi" id="mSettings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</button>
+    <button class="mi" id="mVoice" role="switch" aria-checked="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" stroke-width="1.2"/><path d="M15.5 9a4 4 0 0 1 0 6"/></svg><span>Umpire voice</span><span class="tg" aria-hidden="true"></span></button>
   </div>
 </div>
+
+<!-- Match setup -->
+<div class="scrim" id="setup" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setupT">
+    <div class="grab"></div>
+    <div class="sh"><h2 id="setupT">New game</h2><button class="x" id="setupX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div><div class="lbl"><span class="dot r"></span>Red side</div><div class="chips" id="chips0"></div></div>
+    <div><div class="lbl"><span class="dot k"></span>Black side</div><div class="chips" id="chips1"></div></div>
+    <form class="addrow" id="setupAdd" hidden autocomplete="off"><input id="setupNew" maxlength="14" placeholder="New player name" aria-label="New player name" enterkeyhint="done"><button class="btn" type="submit">Add</button></form>
+    <div class="note" id="setupNote" aria-live="polite"></div>
+    <div class="h2h" id="setupH2h">
+      <div class="tiles small"><span class="num tr" id="sh1"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span><span class="num tk" id="sh2"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span></div>
+      <div class="t"><b id="shT"></b><span id="shS"></span></div>
+    </div>
+    <div><div class="lbl">First serve</div><div class="seg" id="serveSeg"><button type="button" data-v="0"></button><button type="button" data-v="coin"><span class="coin"></span>Coin flip</button><button type="button" data-v="1"></button></div></div>
+    <div><div class="lbl">Match</div><div class="seg" data-k="bo"><button type="button" data-v="1">Single game</button><button type="button" data-v="3">Best of 3</button><button type="button" data-v="5">Best of 5</button></div></div>
+    <div class="row2">
+      <div><div class="lbl">Game to</div><div class="seg" data-k="pts"><button type="button" data-v="11">11</button><button type="button" data-v="21">21</button></div></div>
+      <div><div class="lbl">Serve every</div><div class="seg" data-k="every"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="5">5</button></div></div>
+    </div>
+    <button class="cta" id="start" type="button">Start game</button>
+  </div>
+</div>
+
+<!-- Game over -->
+<div class="scrim soft" id="over" hidden>
+  <div class="over" role="dialog" aria-modal="true" aria-labelledby="ovW">
+    <div class="burst" aria-hidden="true"></div>
+    <div class="ovK" id="ovK"></div>
+    <div class="ovW" id="ovW"></div>
+    <div class="ovS" id="ovS"></div>
+    <div class="mrow"><span class="mn l" id="ovN1"></span><div class="tiles small"><span class="num tr" id="oh1"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span><span class="num tk" id="oh2"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span></div><span class="mn" id="ovN2"></span></div>
+    <button class="cta hot" id="ovNext" type="button">Next game</button>
+    <div class="row2"><button class="ghost" id="ovChange" type="button">Change players</button><button class="ghost" id="ovUndo" type="button">Undo point</button></div>
+  </div>
+</div>
+
+<!-- Stats & players -->
+<div class="panel" id="stats" hidden role="dialog" aria-modal="true" aria-labelledby="statsT">
+  <div class="pin">
+    <div class="ph"><h1 id="statsT">Stats</h1><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="rank">Ranking</button><button role="tab" data-tab="vs">Versus</button><button role="tab" data-tab="hist">History</button><button role="tab" data-tab="players">Players</button>
+    </div>
+    <div id="tabBody" class="tabBody"></div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="panel" id="settings" hidden role="dialog" aria-modal="true" aria-labelledby="setT">
+  <div class="pin">
+    <div class="ph"><h1 id="setT">Settings</h1><button class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+
+    <div class="secT">Appearance</div>
+    <div class="card">
+      <div class="si"><span>Theme</span><div class="seg mini" data-k="theme"><button type="button" data-v="system">Device</button><button type="button" data-v="dark">Dark</button><button type="button" data-v="light">Light</button></div></div>
+    </div>
+
+    <div class="secT">Umpire voice</div>
+    <div class="card" id="umpCard">
+      <div class="si"><span>Call the score aloud</span><button class="tg" type="button" role="switch" data-t="voice" aria-label="Call the score aloud"></button></div>
+      <div class="si"><span>Language</span><span class="lang" role="group" aria-label="Umpire language"><span class="thumb" aria-hidden="true"></span><button type="button" id="l-en" aria-label="English">🇺🇸</button><button type="button" id="l-he" aria-label="Hebrew">🇮🇱</button></span></div>
+    </div>
+
+    <div id="cmdSec">
+      <div class="secT">Voice commands</div>
+      <div class="card">
+        <div class="si"><div><span>Listen during games</span><div class="hint" id="cmdh">Say “ping”, then a command. Starts with your first tap.</div></div><button class="tg" type="button" role="switch" data-t="cmd" aria-label="Voice commands"></button></div>
+        <div class="cmds"><span><em>ping</em> point red</span><span><em>ping</em> point black</span><span><em>ping</em> red serves</span><span><em>ping</em> black serves</span><span><em>ping</em> undo</span><span><em>ping</em> new game</span></div>
+      </div>
+    </div>
+
+    <div class="secT">Game defaults</div>
+    <div class="card">
+      <div class="si"><span>Game to</span><div class="seg mini" data-k="pts"><button type="button" data-v="11">11</button><button type="button" data-v="21">21</button></div></div>
+      <div class="si"><span>Switch serve every</span><div class="seg mini" data-k="every"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="5">5</button></div></div>
+      <div class="si"><span>Match</span><div class="seg mini" data-k="bo"><button type="button" data-v="1">1</button><button type="button" data-v="3">Bo3</button><button type="button" data-v="5">Bo5</button></div></div>
+      <div class="si"><span>Keep screen on</span><button class="tg" type="button" role="switch" data-t="wake" aria-label="Keep screen on"></button></div>
+      <div class="hint pad" id="lockn" hidden>Game rules can be changed between games.</div>
+    </div>
+
+    <div class="secT">Data</div>
+    <div class="card">
+      <div class="si"><span>Database</span><span class="dbs" id="sync"></span></div>
+      <div class="si"><span>Reset ranking</span><button class="btn soft" type="button" id="resetRank">Reset</button></div>
+      <div class="si"><span>Clear game history</span><button class="btn soft" type="button" id="clearHist">Clear</button></div>
+    </div>
+    <p class="foot">Players, wins and history are shared by everyone using this app. Theme, voice and game settings are saved on this phone.</p>
+  </div>
+</div>
+
 <script>
 /* Database (Supabase). Players, wins and history are stored there; the tables
    are created by supabase.sql. The publishable key is meant to be public. */
@@ -225,727 +151,6 @@ window.PP_SUPABASE = {
 /* Everyone using the same club name shares players, wins and history. */
 window.PP_CLUB = "main";
 </script>
-<script>
-(function(){
-  var $=function(i){return document.getElementById(i)};
-  function lget(k){try{return localStorage.getItem(k);}catch(e){return null;}}
-  function lset(k,v){try{localStorage.setItem(k,v);}catch(e){}}
-  function lj(k,d){try{var v=JSON.parse(localStorage.getItem(k)||"null");return v==null?d:v;}catch(e){return d;}}
-
-  var S={a:0,b:0,first:0,over:false}, hist=[];
-  var set={pts:11,every:5,wake:true,cmd:true};
-  var ss=lj("ppset",null);
-  if(ss){if(ss.pts===21)set.pts=21;if([1,2,5].indexOf(ss.every)>-1)set.every=ss.every;if(ss.wake===false)set.wake=false;if(ss.cmd===false)set.cmd=false;}
-
-  /* ---------- Data: players and finished games ----------
-     Stored in the Supabase database (tables players and games, rows tagged with
-     the club). DB is what the app shows: the last copy loaded from the server
-     ("base", also kept on the phone as an offline copy in ppcache) with the
-     changes still waiting to be sent ("out", kept in ppout) applied on top.
-     DB.players: id -> {name, wins, t}
-     DB.games:   newest first, {id, p1, p2, n1, n2, a, b, t} */
-  var cfg=window.PP_SUPABASE, sb=null, club=String(window.PP_CLUB||"main");
-  var dbState=(cfg&&cfg.url&&cfg.key)?"connecting":"none", dbErr="";
-  var DB={players:{},games:[]}, sel=[null,null];
-  var base={players:{},games:[]}, out=lj("ppout",[]), flushing=false, needFetch=false, seeded=false;
-  if(!Array.isArray(out))out=[];
-  function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
-  function clone(x){return JSON.parse(JSON.stringify(x));}
-  function commit(){changed();}
-  function online(){return dbState==="ready";}
-  /* Why there are no players to show yet. */
-  function dbMsg(){
-    if(dbState==="none")return "Database not set up";
-    if(dbState==="error")return "Can't reach the database"+(dbErr?" ("+dbErr+")":"");
-    return "Connecting to the database…";
-  }
-  /* A change, applied to a copy of the data. The same objects are queued and sent. */
-  function apply(o,D){
-    var P=D.players;
-    if(o.k==="addP")P[o.id]={name:o.name,wins:o.wins||0,t:o.t};
-    else if(o.k==="ren"){if(P[o.id])P[o.id].name=o.name;}
-    else if(o.k==="delP")delete P[o.id];
-    else if(o.k==="win"){if(P[o.id])P[o.id].wins=Math.max(0,(P[o.id].wins||0)+o.d);}
-    else if(o.k==="addG"){D.games=D.games.filter(function(g){return g.id!==o.g.id;});D.games.unshift(clone(o.g));D.games.sort(function(x,y){return y.t-x.t;});}
-    else if(o.k==="delG")D.games=D.games.filter(function(g){return g.id!==o.id;});
-    else if(o.k==="reset")Object.keys(P).forEach(function(id){P[id].wins=0;});
-    else if(o.k==="clear")D.games=[];
-    else if(o.k==="bulk"){
-      o.players.forEach(function(r){P[r.id]={name:r.name,wins:r.wins||0,t:r.t};});
-      o.wins.forEach(function(w){if(P[w[0]])P[w[0]].wins=(P[w[0]].wins||0)+w[1];});
-      o.games.forEach(function(g){apply({k:"addG",g:g},D);});
-    }
-  }
-  function rebuild(){DB=clone(base);out.forEach(function(o){apply(o,DB);});commit();}
-  function saveOut(){lset("ppout",JSON.stringify(out));}
-  function act(o){out.push(o);saveOut();apply(o,DB);commit();flush();}
-  var api={
-    addPlayer:function(name){var id=uid();act({k:"addP",id:id,name:name,wins:0,t:Date.now()});return id;},
-    rename:function(id,name){act({k:"ren",id:id,name:name});},
-    remove:function(id){act({k:"delP",id:id});},
-    win:function(id,d){act({k:"win",id:id,d:d});},
-    addGame:function(g){g.id=uid();act({k:"addG",g:{id:g.id,p1:g.p1,p2:g.p2,n1:g.n1,n2:g.n2,a:g.a,b:g.b,t:g.t}});return g.id;},
-    delGame:function(id){act({k:"delG",id:id});},
-    resetWins:function(){act({k:"reset"});},
-    clearGames:function(){act({k:"clear"});}
-  };
-  function prow(id,r){return {id:id,club:club,name:r.name,wins:r.wins||0,t:r.t||Date.now()};}
-  function grow(g){return {id:g.id,club:club,p1:g.p1,p2:g.p2,n1:String(g.n1||""),n2:String(g.n2||""),a:g.a,b:g.b,t:g.t};}
-  /* Sends one change. Resolves to null, or the error. */
-  function send(o){
-    var P=sb.from("players"), G=sb.from("games"), q;
-    if(o.k==="addP")q=P.upsert(prow(o.id,o));
-    else if(o.k==="ren")q=P.update({name:o.name}).eq("id",o.id);
-    else if(o.k==="delP")q=P.delete().eq("id",o.id);
-    else if(o.k==="win")q=sb.rpc("add_win",{pid:o.id,d:o.d});
-    else if(o.k==="addG")q=G.upsert(grow(o.g));
-    else if(o.k==="delG")q=G.delete().eq("id",o.id);
-    else if(o.k==="reset")q=P.update({wins:0}).eq("club",club);
-    else if(o.k==="clear")q=G.delete().eq("club",club);
-    else if(o.k==="bulk"){
-      return Promise.resolve(o.players.length?P.upsert(o.players.map(function(r){return prow(r.id,r);})):{error:null})
-        .then(function(r){if(r.error)return r.error;return o.games.length?G.upsert(o.games.map(grow)):{error:null};})
-        .then(function(r){
-          if(r&&r.error)return r.error;
-          var chain=Promise.resolve(null);
-          o.wins.forEach(function(w){chain=chain.then(function(e){return e||sb.rpc("add_win",{pid:w[0],d:w[1]}).then(function(x){return x.error;});});});
-          return chain;
-        });
-    }
-    else return Promise.resolve(null);
-    return Promise.resolve(q).then(function(r){return r.error||null;},function(e){return e||{message:"network"};});
-  }
-  function isNet(e){return !e.code||/fetch|network|load failed|timed? ?out|offline/i.test(String(e.message||""));}
-  /* Sends waiting changes in order. Stops on a network error and retries later. */
-  function flush(){
-    if(flushing||!sb||!out.length)return;
-    flushing=true;
-    send(out[0]).then(function(e){
-      flushing=false;
-      if(e&&isNet(e)){status();setTimeout(flush,5000);return;}
-      var o=out.shift();saveOut();
-      if(e){dbErr=String(e.code||"");setSync("A change was refused by the database ("+(e.message||e.code)+").");needFetch=true;}
-      else{apply(o,base);if(o.old)OLD_KEYS.forEach(function(k){try{localStorage.removeItem(k);}catch(x){}});}
-      if(out.length)flush();
-      else if(needFetch)fetchAll();
-      status();
-    });
-  }
-  function status(){
-    if(dbState==="none")return setSync("Not set up. Add the Supabase URL and key to index.html.");
-    if(out.length)return setSync("Offline. "+out.length+(out.length===1?" change":" changes")+" will sync when back online.");
-    if(dbState==="ready")setSync(offline?"Offline. Showing the last saved copy.":"Synced");
-  }
-  var offline=false;
-  /* Loads both tables. Skipped while changes are being sent, then done after. */
-  function fetchAll(){
-    if(!sb)return;
-    if(flushing||out.length){needFetch=true;flush();return;}
-    needFetch=false;
-    Promise.all([
-      sb.from("players").select("id,name,wins,t").eq("club",club),
-      sb.from("games").select("id,p1,p2,n1,n2,a,b,t").eq("club",club).order("t",{ascending:false})
-    ]).then(function(r){
-      var e=r[0].error||r[1].error;
-      if(e)throw e;
-      if(flushing||out.length){needFetch=true;return;}
-      var nb={players:{},games:[]};
-      r[0].data.forEach(function(x){nb.players[x.id]={name:String(x.name||"?"),wins:+x.wins||0,t:+x.t||0};});
-      nb.games=r[1].data.map(function(x){return {id:x.id,p1:x.p1,p2:x.p2,n1:String(x.n1||""),n2:String(x.n2||""),a:+x.a||0,b:+x.b||0,t:+x.t||0};});
-      base=nb;lset("ppcache",JSON.stringify({club:club,players:nb.players,games:nb.games}));
-      dbState="ready";offline=false;dbErr="";
-      rebuild();status();seed();
-    }).catch(function(e){
-      dbErr=e&&e.code?String(e.code):"";
-      offline=true;
-      if(dbState!=="ready"){dbState="error";selSig="";render();setSync("Can't reach the database"+(dbErr?" ("+dbErr+")":"")+".");}
-      else status();
-    });
-  }
-  /* Data saved on this phone by older versions (ppdb, or the name-based
-     pprec/pplog/ppnames). Uploaded once, merged by name, then removed. */
-  var OLD_KEYS=["ppdb","pprec","pplog","ppnames"];
-  function readOld(){
-    var o={players:{},games:[]}, d=lj("ppdb",null);
-    if(d&&d.players&&typeof d.players==="object"){
-      Object.keys(d.players).forEach(function(id){var p=d.players[id];if(p&&p.name)o.players[id]={name:String(p.name).trim().slice(0,14),wins:+p.wins||0,t:+p.t||Date.now()};});
-      if(Array.isArray(d.games))o.games=d.games.filter(function(g){return g&&g.id&&g.p1&&g.p2;});
-    }else{
-      var rec=lj("pprec",{})||{}, log=lj("pplog",[]), nm=lj("ppnames",null), byName={}, now=Date.now(), n=0;
-      var add=function(x){x=String(x||"").trim().slice(0,14);if(!x)return null;var k=x.toLowerCase();if(byName[k])return byName[k];var id=uid()+(n++);o.players[id]={name:x,wins:0,t:now+n};byName[k]=id;return id;};
-      if(Array.isArray(nm))o.sel=[add(nm[0]),add(nm[1])];
-      Object.keys(rec).forEach(function(x){var id=add(x);if(id)o.players[id].wins+=(+rec[x]||0);});
-      if(Array.isArray(log))log.forEach(function(g,i){var p1=add(g.n1),p2=add(g.n2);if(!p1||!p2)return;o.games.push({id:uid()+"g"+i,p1:p1,p2:p2,n1:o.players[p1].name,n2:o.players[p2].name,a:+g.a||0,b:+g.b||0,t:now-i});});
-    }
-    return Object.keys(o.players).length?o:null;
-  }
-  /* After the first load from the server: bring over old on-phone data, or start an empty club. */
-  function seed(){
-    if(seeded)return;
-    seeded=true;
-    var old=readOld();
-    if(old){
-      var byName={}, map={}, op={k:"bulk",players:[],games:[],wins:[],old:true};
-      Object.keys(DB.players).forEach(function(id){byName[String(DB.players[id].name).toLowerCase()]=id;});
-      Object.keys(old.players).forEach(function(id){
-        var p=old.players[id], hit=byName[p.name.toLowerCase()];
-        if(hit){map[id]=hit;if(p.wins)op.wins.push([hit,p.wins]);}
-        else{map[id]=id;byName[p.name.toLowerCase()]=id;op.players.push({id:id,name:p.name,wins:p.wins||0,t:p.t||Date.now()});}
-      });
-      old.games.forEach(function(g){
-        if(!map[g.p1]||!map[g.p2])return;
-        op.games.push({id:g.id,p1:map[g.p1],p2:map[g.p2],n1:String(g.n1||""),n2:String(g.n2||""),a:+g.a||0,b:+g.b||0,t:+g.t||0});
-      });
-      var os=old.sel||savedSel;
-      act(op);
-      /* Keep the players this phone had selected. */
-      if(os&&(map[os[0]]||map[os[1]])){var ns=[map[os[0]]||sel[0],map[os[1]]||sel[1]];if(ns[0]!==ns[1]&&DB.players[ns[0]]&&DB.players[ns[1]]){sel=ns;saveSel();render();}}
-    }else if(!Object.keys(DB.players).length){
-      api.addPlayer("Player 1");api.addPlayer("Player 2");
-    }
-  }
-  function startDb(){
-    /* Show the offline copy at once, if this phone has one for this club. */
-    var c=lj("ppcache",null);
-    if(c&&c.club===club&&c.players){base={players:c.players,games:Array.isArray(c.games)?c.games:[]};dbState="ready";offline=true;rebuild();status();}
-    else if(out.length){rebuild();}
-    var sc=document.createElement("script");
-    sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js";
-    sc.onload=function(){
-      try{sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:false,autoRefreshToken:false}});}
-      catch(e){dbErr="client";if(dbState!=="ready"){dbState="error";render();}setSync("Can't start the database client.");return;}
-      var kick=null;
-      function soon(){clearTimeout(kick);kick=setTimeout(fetchAll,300);}
-      try{
-        sb.channel("pp-"+club)
-          .on("postgres_changes",{event:"*",schema:"public",table:"players"},soon)
-          .on("postgres_changes",{event:"*",schema:"public",table:"games"},soon)
-          .subscribe();
-      }catch(e){}
-      flush();fetchAll();
-    };
-    sc.onerror=function(){dbErr="offline";offline=true;if(dbState!=="ready"){dbState="error";render();setSync("Can't reach the database.");}else status();};
-    document.head.appendChild(sc);
-    /* Live updates can drop; also check every 20 seconds and when coming back. */
-    setInterval(function(){if(document.visibilityState==="visible"){flush();fetchAll();}},20000);
-    window.addEventListener("online",function(){flush();fetchAll();});
-    document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){flush();fetchAll();}});
-  }
-  function pl(byAge){
-    return Object.keys(DB.players).map(function(id){var p=DB.players[id];return {id:id,name:String(p.name),wins:p.wins||0,t:p.t||0};})
-      .sort(byAge?function(x,y){return x.t-y.t||x.id.localeCompare(y.id);}:function(x,y){return x.name.localeCompare(y.name);});
-  }
-  function nameTaken(n,except){n=n.toLowerCase();return Object.keys(DB.players).some(function(id){return id!==except&&String(DB.players[id].name).toLowerCase()===n;});}
-  function pname(id){return id&&DB.players[id]?String(DB.players[id].name):"";}
-  function both(){return !!(pname(sel[0])&&pname(sel[1])&&sel[0]!==sel[1]);}
-  /* Games the two current players have won against each other, from the saved games. */
-  function h2h(){
-    var r=[0,0];
-    if(!both())return r;
-    DB.games.forEach(function(g){
-      var w=g.a>g.b?g.p1:g.p2, l=g.a>g.b?g.p2:g.p1;
-      if(w===sel[0]&&l===sel[1])r[0]++;
-      else if(w===sel[1]&&l===sel[0])r[1]++;
-    });
-    return r;
-  }
-  function saveSel(){lset("ppsel",JSON.stringify(sel));}
-  function validateSel(){
-    var ids=pl(true).map(function(p){return p.id;});
-    if(!ids.length)return;
-    var ch=false;
-    [0,1].forEach(function(i){
-      var o=sel[1-i];
-      if(sel[i]&&DB.players[sel[i]]&&sel[i]!==o)return;
-      var c=null;for(var j=0;j<ids.length;j++){if(ids[j]!==o){c=ids[j];break;}}
-      if(sel[i]!==c){sel[i]=c;ch=true;}
-    });
-    if(ch)saveSel();
-  }
-  var syncTxt=dbState==="none"?"Not set up. Add the Supabase URL and key to index.html.":"Connecting…";
-  function setSync(t){syncTxt=t;var e=$("sync");if(e)e.textContent=t;}
-
-  /* ---------- Game ---------- */
-  function names(){return [pname(sel[0])||"Player 1",pname(sel[1])||"Player 2"];}
-  function locked(){return S.a+S.b>0&&!S.over;}
-  function server(){
-    var t=S.a+S.b, dp=set.pts-1, dl=2*dp;
-    if(S.a>=dp&&S.b>=dp) return S.first^((Math.floor(dl/set.every)+t-dl)%2);
-    return S.first^(Math.floor(t/set.every)%2);
-  }
-  function winner(){
-    var m=Math.max(S.a,S.b);
-    if(m>=set.pts&&Math.abs(S.a-S.b)>=2) return S.a>S.b?0:1;
-    return -1;
-  }
-  /* ---------- Flip-clock score ---------- */
-  var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function half(k,d){return '<span class="h '+k+'"><b>'+d+'</b></span>';}
-  function still(c,d){c.innerHTML=half("t",d)+half("b",d);}
-  function flipTo(el,v){
-    var s=String(v), box=el.querySelector(".cards"), cards=box.children;
-    el.querySelector(".sr").textContent=s;
-    if(cards.length!==s.length){
-      box.innerHTML="";
-      for(var i=0;i<s.length;i++){var c=document.createElement("span");c.className="flip";c.setAttribute("data-v",s[i]);still(c,s[i]);box.appendChild(c);}
-      return;
-    }
-    for(var j=0;j<s.length;j++)flipCard(cards[j],s[j]);
-  }
-  function flipCard(c,d){
-    var o=c.getAttribute("data-v");
-    if(o===d)return;
-    c.setAttribute("data-v",d);
-    if(calm||document.hidden){still(c,d);return;}
-    /* New top and old bottom stay still; old top folds down, then new bottom folds in. */
-    c.innerHTML=half("t",d)+half("b",o)+half("t ft",o)+half("b fb",d);
-    c.querySelector(".fb").addEventListener("animationend",function(){if(c.getAttribute("data-v")===d)still(c,d);});
-  }
-
-  var selSig="";
-  function fillSel(){
-    var ps=pl(), sig=JSON.stringify(ps.map(function(p){return [p.id,p.name];}));
-    ["n1","n2"].forEach(function(id,i){
-      var el=$(id);
-      if(sig!==selSig){
-        el.innerHTML="";
-        if(!ps.length){var z=document.createElement("option");z.value="";z.textContent=dbState==="ready"?"No players":"…";el.appendChild(z);}
-        ps.forEach(function(p){var o=document.createElement("option");o.value=p.id;o.textContent=p.name;el.appendChild(o);});
-        var ad=document.createElement("option");ad.value="__add";ad.textContent="+ Add player…";el.appendChild(ad);
-      }
-      el.value=sel[i]&&DB.players[sel[i]]?sel[i]:"";
-      el.disabled=locked();
-    });
-    selSig=sig;
-  }
-  function render(){
-    var w=winner(), nm=names(), sv=server();
-    flipTo($("a"),S.a); flipTo($("b"),S.b);
-    var hh=h2h(); flipTo($("ta"),hh[0]); flipTo($("tb"),hh[1]);
-    $("tally").setAttribute("aria-label","Head to head: "+nm[0]+" "+hh[0]+", "+nm[1]+" "+hh[1]);
-    fillSel();
-    board();
-    $("s1").classList.toggle("serving",!S.over&&sv===0);
-    $("s2").classList.toggle("serving",!S.over&&sv===1);
-    var pick=!S.over&&S.a+S.b===0;
-    $("s1").classList.toggle("pick",pick);$("s2").classList.toggle("pick",pick);
-    $("s1").classList.toggle("win",w===0); $("s2").classList.toggle("win",w===1);
-    var st=pick?"Tap a ball to pick who serves first":"First to "+set.pts;
-    if(S.over) st=nm[w]+" wins. Tap to play again";
-    else if(S.a>=set.pts-1&&S.b>=set.pts-1) st=S.a===S.b?"Deuce":(S.a>S.b?nm[0]:nm[1])+" has advantage";
-    else if(Math.max(S.a,S.b)===set.pts-1) st="Game point";
-    else if(S.a+S.b>0) st=nm[sv]+" serves";
-    if(!both()&&!locked()&&!S.over) st=!pl().length?dbMsg():pl().length<2?"Add two players in settings":"Choose two players";
-    if(Date.now()<noteUntil) st=noteTxt;
-    $("status").textContent=st;
-    $("undo").disabled=hist.length===0;
-    $("next").classList.toggle("primary",S.over);
-  }
-  function changed(){
-    validateSel();render();
-    if($("sheet").classList.contains("open")){
-      renderLog();
-      var a=document.activeElement;
-      if(!a||!$("plist").contains(a))renderPlayers();
-    }
-  }
-  function snap(){return JSON.stringify(S)}
-
-  /* ---------- Voice ---------- */
-  var voiceOn=lget("ppvoice")!=="off", sayId=0, speakingUntil=0;
-  var lang=lget("pplang")==="he"?"he":"en";
-  function syncVoice(){var b=$("voice");var wave=voiceOn?'<path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.2 6.5a8 8 0 0 1 0 11"/>':'<path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>';b.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" stroke-width="1.2"/>'+wave+'</svg>';b.setAttribute("aria-label",voiceOn?"Voice on":"Voice off");b.setAttribute("aria-pressed",String(voiceOn));}
-  function say(t){
-    if(!voiceOn||!window.speechSynthesis)return;
-    try{
-      speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang=(lang==="he"?"he-IL":"en-US");u.rate=0.95;
-      /* Voice commands ignore what is heard while the umpire talks (plus a short tail). */
-      var id=++sayId;speakingUntil=Date.now()+Math.min(8000,1200+t.length*75);
-      u.onend=u.onerror=function(){if(id===sayId)speakingUntil=Math.min(speakingUntil,Date.now()+700);};
-      speechSynthesis.speak(u);
-    }catch(e){}
-  }
-  if(!window.speechSynthesis){$("voice").style.display="none";$("l-en").parentNode.style.display="none";}
-  $("voice").addEventListener("click",function(){
-    voiceOn=!voiceOn;
-    lset("ppvoice",voiceOn?"on":"off");
-    if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel();
-    syncVoice();
-    if(voiceOn)say(lang==="he"?"הקול פועל":"Voice on");
-  });
-  syncVoice();
-  function syncLang(animate){
-    var seg=$("l-en").parentNode, th=seg.querySelector(".thumb");
-    seg.classList.toggle("he",lang==="he");
-    $("l-en").classList.toggle("on",lang==="en");$("l-he").classList.toggle("on",lang==="he");
-    $("l-en").setAttribute("aria-pressed",String(lang==="en"));$("l-he").setAttribute("aria-pressed",String(lang==="he"));
-    if(animate){th.classList.remove("stretch");void th.offsetWidth;th.classList.add("stretch");}
-  }
-  (function(){
-    var seg=$("l-en").parentNode, down=false;
-    function pick(e){
-      var r=seg.getBoundingClientRect();
-      var side=(e.clientX-r.left)<r.width/2?"en":"he";
-      if(side!==lang)$("l-"+side).click();
-    }
-    seg.addEventListener("pointerdown",function(e){down=true;try{seg.setPointerCapture(e.pointerId);}catch(x){}pick(e);});
-    seg.addEventListener("pointermove",function(e){if(down)pick(e);});
-    seg.addEventListener("pointerup",function(){down=false;});
-    seg.addEventListener("pointercancel",function(){down=false;});
-  })();
-  [["l-en","en"],["l-he","he"]].forEach(function(x){
-    $(x[0]).addEventListener("click",function(){
-      if(lang===x[1])return;
-      lang=x[1];
-      lset("pplang",lang);
-      syncLang(true);
-      say(lang==="he"?"הקול פועל":"Voice on");
-    });
-  });
-  syncLang();
-  var HE=["אפס","אחת","שתיים","שלוש","ארבע","חמש","שש","שבע","שמונה","תשע","עשר","אחת עשרה","שתים עשרה","שלוש עשרה","ארבע עשרה","חמש עשרה","שש עשרה","שבע עשרה","שמונה עשרה","תשע עשרה","עשרים","עשרים ואחת","עשרים ושתיים","עשרים ושלוש","עשרים וארבע","עשרים וחמש"];
-  function num(x){
-    if(lang==="he")return x<HE.length?HE[x]:String(x);
-    return x===0?"zero":String(x);
-  }
-  function callout(ps){
-    var w=winner(), nm=names(), sv=server(), a=S.a, b=S.b, t, he=lang==="he";
-    if(w>=0){
-      say((he?"משחק ל":"Game, ")+nm[w]+". "+num(Math.max(a,b))+", "+num(Math.min(a,b))+".");
-      return;
-    }
-    if(a>=set.pts-1&&b>=set.pts-1){
-      t=a===b?(he?"שוויון.":"Deuce."):(he?"יתרון ל":"Advantage ")+(a>b?nm[0]:nm[1])+".";
-    }else if(a===b){
-      t=he?"שוויון "+num(a)+".":num(a)+" all.";
-    }else{
-      var s1=sv===0?a:b, s2=sv===0?b:a;
-      t=num(s1)+", "+num(s2)+".";
-      if(Math.max(a,b)===set.pts-1)t+=he?" נקודת משחק.":" Game point.";
-    }
-    if(ps!==sv)t+=he?" הגשה ל"+nm[sv]+".":" "+nm[sv]+" to serve.";
-    say(t);
-  }
-
-  /* ---------- Scoring ---------- */
-  var flashId=null, winTime=0;
-  function point(p){
-    if(S.over){
-      if(Date.now()-winTime<700) return;
-      next();
-      return;
-    }
-    if(!both()){if(pl().length)openSheet(true);else notice(dbMsg());return;}
-    hist.push(snap());
-    var ps=server();
-    if(p===0)S.a++; else S.b++;
-    var w=winner();
-    if(w>=0){
-      S.over=true;winTime=Date.now();
-      var nm=names(), wid=sel[w];
-      flashId=wid;S.wid=wid;
-      S.gid=api.addGame({p1:sel[0],p2:sel[1],n1:nm[0],n2:nm[1],a:S.a,b:S.b,t:Date.now()});
-      api.win(wid,1);
-    }
-    render();
-    callout(ps);
-  }
-  function undo(){
-    if(!hist.length) return;
-    var was=S; S=JSON.parse(hist.pop());
-    if(was.over&&!S.over&&was.gid){api.delGame(was.gid);api.win(was.wid,-1);}
-    render(); callout(-1);
-  }
-  function next(silent){
-    S={a:0,b:0,first:1-S.first,over:false}; hist=[]; render();
-    if(!silent)say(lang==="he"?"משחק חדש. הגשה ל"+names()[S.first]+".":"New game. "+names()[S.first]+" to serve.");
-  }
-  [["s1",0],["s2",1]].forEach(function(x){
-    var el=$(x[0]);
-    el.addEventListener("click",function(){point(x[1])});
-    el.addEventListener("keydown",function(e){ if(e.target===el&&(e.key==="Enter"||e.key===" ")){e.preventDefault();point(x[1]);}});
-  });
-
-  /* ---------- Player selection ---------- */
-  var addFor=null;
-  function choose(i,id){
-    if(!DB.players[id]||locked())return;
-    if(sel[1-i]===id)sel[1-i]=sel[i];
-    sel[i]=id;saveSel();
-    if(S.over)next(true);else render();
-  }
-  ["n1","n2"].forEach(function(id,i){
-    var el=$(id);
-    el.addEventListener("click",function(e){e.stopPropagation()});
-    el.addEventListener("keydown",function(e){e.stopPropagation()});
-    el.addEventListener("change",function(){
-      var v=el.value;
-      if(v==="__add"){el.value=sel[i]||"";addFor=i;openSheet(true);return;}
-      choose(i,v);
-    });
-  });
-
-  /* ---------- Leaderboard ---------- */
-  function board(){
-    var list=$("list"); list.innerHTML="";
-    var ps=pl().filter(function(p){return p.wins>0;}).sort(function(x,y){return y.wins-x.wins||x.name.localeCompare(y.name);});
-    if(!ps.length){list.textContent="No wins yet. The board fills in as games finish.";flashId=null;return;}
-    ps.forEach(function(p,i){
-      var r=document.createElement("div");
-      r.className="row"+(p.id===sel[0]?" p1":"")+(p.id===sel[1]?" p2":"")+(p.id===flashId?" flash":"");
-      var rk=document.createElement("span"); rk.className="rk"; rk.textContent=i+1;
-      var n=document.createElement("span"); n.className="nm"; n.textContent=p.name;
-      var w=document.createElement("span"); w.className="w"; w.textContent=p.wins;
-      r.appendChild(rk); r.appendChild(n); r.appendChild(w);
-      list.appendChild(r);
-    });
-    flashId=null;
-  }
-  /* Two-tap confirm: first tap shows "Sure?" for 3 seconds. */
-  function confirm2(b,label,fn){
-    b.addEventListener("click",function(){
-      if(b.textContent!=="Sure?"){
-        b.textContent="Sure?";b.style.color="#d64545";
-        b._t=setTimeout(function(){b.textContent=label;b.style.color="";},3000);
-        return;
-      }
-      clearTimeout(b._t);b.textContent=label;b.style.color="";
-      fn();
-    });
-  }
-  confirm2($("reset"),"Reset",function(){hist=[];api.resetWins();});
-
-  document.querySelectorAll(".ball").forEach(function(el,i){
-    el.addEventListener("click",function(e){
-      e.stopPropagation();
-      if(S.over||S.a+S.b!==0||S.first===i)return;
-      pickServer(i);
-    });
-  });
-  function pickServer(i){
-    S.first=i; render();
-    var n=names()[i];
-    say(lang==="he"?"הגשה ראשונה ל"+n+".":n+" serves first.");
-  }
-  $("undo").addEventListener("click",undo);
-  $("next").addEventListener("click",function(){next();});
-
-  /* ---------- Wake lock ---------- */
-  var wl=null;
-  function wake(){
-    if(!set.wake||!navigator.wakeLock||document.visibilityState!=="visible")return;
-    try{navigator.wakeLock.request("screen").then(function(l){wl=l;l.addEventListener("release",function(){if(wl===l)wl=null;});}).catch(function(){});}catch(e){}
-  }
-  function unwake(){if(wl){try{wl.release();}catch(e){}wl=null;}}
-  document.addEventListener("visibilitychange",wake);
-  document.addEventListener("pointerdown",function(){if(!wl)wake();},{passive:true});
-
-  /* ---------- Voice commands ----------
-     The mic listens while a game is on (and for 2 minutes after a win, for "undo" or
-     "new game"). Phones only allow it to start from a tap, so any tap starts it.
-     Say "ping", then one command within 5 seconds. */
-  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  var CMD_HINT=$("cmdh").textContent;
-  var W={
-    wake:/^(ping|pings|pinged|pink|bing|pin|king)$/,
-    red:/^(red|read|rad|redd)$/,
-    black:/^(black|blacks|block|blocks|back|blak|blac|plaque)$/,
-    point:/^(point|points|pointe|joint)$/,
-    serve:/^(serve|serves|served|serving|service|server|servers|surf|surfs|serf)$/,
-    undo:/^(undo|undue|undu|andu)$/, un:/^(un|on|and|an)$/, dO:/^(do|due|dew)$/,
-    nw:/^(new|knew|nu)$/, game:/^(game|games|gain)$/
-  };
-  var rec=null, recOn=false, armed=false, denied=false, awakeUntil=0, pend=null, used={}, prevTok="", lastAct=0, fails=[];
-  var noteTxt="", noteUntil=0, noteT=null;
-  function notice(t){noteTxt=t;noteUntil=Date.now()+2500;render();clearTimeout(noteT);noteT=setTimeout(render,2600);}
-  function wantListen(){
-    return !!SR&&set.cmd&&!denied&&armed&&document.visibilityState==="visible"&&
-      (!S.over||Date.now()-Math.max(lastAct,winTime)<120000);
-  }
-  function micUi(){var m=$("mic");m.hidden=!(recOn&&wantListen());m.classList.toggle("awake",awakeUntil>Date.now());}
-  function listen(){
-    if(!wantListen()||recOn)return;
-    if(!rec){
-      rec=new SR();rec.lang="en-US";rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
-      rec.onstart=function(){recOn=true;used={};micUi();};
-      rec.onend=function(){recOn=false;micUi();if(wantListen())setTimeout(listen,fails.length>4?3000:250);};
-      rec.onerror=function(e){
-        if(e.error==="not-allowed"||e.error==="service-not-allowed"){denied=true;syncSet();micUi();return;}
-        if(e.error!=="no-speech"&&e.error!=="aborted"){var t=Date.now();fails=fails.filter(function(x){return t-x<5000;});fails.push(t);}
-      };
-      rec.onresult=heard;
-    }
-    try{rec.start();recOn=true;}catch(e){recOn=e&&e.name==="InvalidStateError";}
-    micUi();
-  }
-  function hush(){if(rec&&recOn){try{rec.abort();}catch(e){}}awakeUntil=0;pend=null;micUi();}
-  function heard(e){
-    for(var i=e.resultIndex;i<e.results.length;i++){
-      var r=e.results[i], toks=String(r[0]&&r[0].transcript||"").toLowerCase().split(/[^a-z]+/).filter(Boolean);
-      /* Interim results: skip the last word, it may still change. */
-      var n=r.isFinal?toks.length:Math.max(0,toks.length-1), from=used[i]||0;
-      if(n<=from)continue;
-      used[i]=n;
-      if(Date.now()<speakingUntil)continue;
-      for(var j=from;j<n;j++)token(toks[j]);
-    }
-  }
-  function token(w){
-    var now=Date.now(), last=prevTok;
-    prevTok=w;
-    if(W.wake.test(w)){awakeUntil=now+5000;pend={};lastAct=now;beep();micUi();return;}
-    if(!pend||now>awakeUntil)return;
-    var p=pend;
-    if(W.red.test(w))p.c=0;
-    else if(W.black.test(w))p.c=1;
-    else if(W.point.test(w))p.a="point";
-    else if(W.serve.test(w))p.a="serve";
-    else if(W.undo.test(w)||(W.dO.test(w)&&W.un.test(last)))p.a="undo";
-    else if(W.nw.test(w))p.n=true;
-    else if(W.game.test(w)&&p.n)p.a="new";
-    if(p.a==="undo"||p.a==="new"||(p.a&&p.c!=null))run(p);
-  }
-  function run(p){
-    awakeUntil=0;pend=null;lastAct=Date.now();micUi();
-    if(p.a==="undo"){if(!hist.length){notice("Nothing to undo");return;}notice("Heard: undo");undo();return;}
-    if(p.a==="new"){notice("Heard: new game");next();return;}
-    var cn=p.c===0?"red":"black";
-    if(p.a==="point"){
-      if(S.over){notice("Game over. Say “ping, new game”");return;}
-      if(!both()){notice("Choose two players first");return;}
-      notice("Heard: point "+cn);point(p.c);return;
-    }
-    if(S.over||S.a+S.b>0){
-      notice("Serve can only be chosen at 0–0");
-      say(lang==="he"?"את ההגשה בוחרים רק באפס אפס.":"Serve can only be chosen at zero all.");
-      return;
-    }
-    notice("Heard: "+cn+" serves");pickServer(p.c);
-  }
-  var actx=null;
-  function audioUnlock(){
-    if(!actx){var AC=window.AudioContext||window.webkitAudioContext;if(AC){try{actx=new AC();}catch(e){}}}
-    if(actx&&actx.state==="suspended"){try{actx.resume();}catch(e){}}
-  }
-  function beep(){
-    if(!actx)return;
-    try{
-      var t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
-      o.type="sine";o.frequency.value=880;
-      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.12,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
-      o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+0.2);
-    }catch(e){}
-  }
-  /* Capture phase, so taps that stop propagation (ball, dropdowns) still count. */
-  document.addEventListener("click",function(){armed=true;lastAct=Date.now();audioUnlock();listen();},true);
-  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")listen();else hush();});
-  setInterval(function(){
-    if(awakeUntil&&Date.now()>awakeUntil){awakeUntil=0;pend=null;notice("Didn’t catch that");}
-    if(recOn&&!wantListen())hush();
-    micUi();
-  },1000);
-  if(!SR){$("cmdrow").style.display="none";$("cmdh").style.display="none";}
-
-  /* ---------- Settings sheet ---------- */
-  function saveSet(){lset("ppset",JSON.stringify(set));}
-  function syncSet(){
-    var lk=locked();
-    document.querySelectorAll(".pills").forEach(function(p){
-      var k=p.getAttribute("data-k"), cur=(k==="wake"||k==="cmd")?(set[k]?"1":"0"):String(set[k]);
-      p.classList.toggle("lock",lk&&k!=="wake"&&k!=="cmd");
-      p.querySelectorAll("button").forEach(function(b){
-        var on=b.getAttribute("data-v")===cur;
-        b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));
-      });
-    });
-    $("lockn").style.display=lk?"block":"none";
-    $("cmdh").textContent=denied?"Microphone access is blocked. Allow it for this site in your browser settings, then turn voice commands off and on.":CMD_HINT;
-    $("sync").textContent=syncTxt;
-  }
-  function renderLog(){
-    var box=$("log"); box.innerHTML="";
-    if(!DB.games.length){var e=document.createElement("div");e.className="empty";e.textContent="Finished games appear here.";box.appendChild(e);return;}
-    DB.games.slice(0,40).forEach(function(g){
-      var r=document.createElement("div");r.className="lg";
-      var n1=document.createElement("span");n1.className="t";n1.textContent=pname(g.p1)||g.n1;
-      var sc=document.createElement("span");sc.className="sc";sc.textContent=g.a+" – "+g.b;
-      var n2=document.createElement("span");n2.className="t";n2.style.textAlign="right";n2.textContent=pname(g.p2)||g.n2;
-      var lose=g.a>g.b?n2:n1, win=g.a>g.b?n1:n2;
-      win.style.fontWeight="700";lose.style.color="var(--muted)";
-      r.appendChild(n1);r.appendChild(sc);r.appendChild(n2);box.appendChild(r);
-    });
-  }
-  var noteT=null;
-  function note(t){$("pnote").textContent=t;clearTimeout(noteT);noteT=setTimeout(function(){$("pnote").textContent="";},3000);}
-  function renderPlayers(){
-    var box=$("plist"); box.innerHTML="";
-    var ps=pl(), lk=locked();
-    if(!ps.length){var e=document.createElement("div");e.className="empty";e.textContent=dbState==="ready"?"No players yet. Add one below.":dbMsg()+".";box.appendChild(e);return;}
-    ps.forEach(function(p){
-      var r=document.createElement("div");r.className="pr";
-      var inp=document.createElement("input");inp.value=p.name;inp.maxLength=14;inp.setAttribute("aria-label","Rename "+p.name);inp.setAttribute("enterkeyhint","done");
-      inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();inp.blur();}});
-      inp.addEventListener("change",function(){
-        var v=inp.value.trim();
-        if(v===p.name)return;
-        if(!v){inp.value=p.name;return;}
-        if(nameTaken(v,p.id)){note("“"+v+"” is already a player.");inp.value=p.name;return;}
-        api.rename(p.id,v);p.name=v;note("Renamed to "+v+".");
-      });
-      var w=document.createElement("span");w.className="w";w.textContent=p.wins+(p.wins===1?" win":" wins");
-      var del=document.createElement("button");del.className="link";del.type="button";del.textContent="Delete";
-      var playing=lk&&(p.id===sel[0]||p.id===sel[1]);
-      if(ps.length<=2||playing){del.disabled=true;del.title=playing?"Playing now":"Keep at least two players";}
-      confirm2(del,"Delete",function(){api.remove(p.id);note("Deleted "+p.name+".");renderPlayers();});
-      r.appendChild(inp);r.appendChild(w);r.appendChild(del);box.appendChild(r);
-    });
-  }
-  $("addf").addEventListener("submit",function(e){
-    e.preventDefault();
-    var v=$("newp").value.trim();
-    if(!v)return;
-    if(nameTaken(v)){note("“"+v+"” is already a player.");return;}
-    if(!online()){note(dbMsg()+". Players can't be added yet.");return;}
-    var id=api.addPlayer(v);
-    $("newp").value="";
-    note("Added "+v+".");
-    renderPlayers();
-    if(addFor!==null){var i=addFor;addFor=null;choose(i,id);closeSheet();}
-  });
-  function openSheet(addMode){
-    if(!addMode)addFor=null;
-    syncSet();renderLog();renderPlayers();
-    $("sheet").classList.add("open");
-    if(addMode)$("newp").focus();else $("close").focus();
-  }
-  function closeSheet(){if(!$("sheet").classList.contains("open"))return;addFor=null;$("sheet").classList.remove("open");$("gear").focus();}
-  $("gear").addEventListener("click",function(){openSheet(false);});
-  $("close").addEventListener("click",closeSheet);
-  $("sheet").addEventListener("click",function(e){if(e.target===$("sheet"))closeSheet();});
-  document.addEventListener("keydown",function(e){if(e.key==="Escape")closeSheet();});
-  document.querySelectorAll(".pills button").forEach(function(b){
-    b.addEventListener("click",function(){
-      var k=b.parentNode.getAttribute("data-k"), v=b.getAttribute("data-v");
-      if(k!=="wake"&&k!=="cmd"&&locked())return;
-      if(k==="wake"){set.wake=v==="1";if(set.wake)wake();else unwake();}
-      else if(k==="cmd"){set.cmd=v==="1";denied=false;if(set.cmd)listen();else hush();}
-      else set[k]=parseInt(v,10);
-      saveSet();syncSet();render();
-    });
-  });
-  $("defaults").addEventListener("click",function(){
-    set.wake=true;set.cmd=true;denied=false;
-    if(!locked()){set.pts=11;set.every=5;}
-    saveSet();syncSet();wake();render();
-  });
-  confirm2($("clearlog"),"Clear",function(){api.clearGames();renderLog();});
-
-  /* ---------- Start ---------- */
-  var savedSel=lj("ppsel",null);
-  if(Array.isArray(savedSel))sel=[savedSel[0]||null,savedSel[1]||null];
-  render();
-  if(dbState==="connecting")startDb();
-})();
-</script>
+<script src="app.js"></script>
 </body>
 </html>
