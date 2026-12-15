@@ -58,7 +58,21 @@ body{margin:0;height:100%;background:var(--bg);color:var(--ink);
 .side.pick .ball{width:22px;height:22px;pointer-events:auto;cursor:pointer;opacity:.7;transform:scale(1);background:transparent;box-shadow:inset 0 0 0 2px rgba(255,255,255,.9);animation:pulse 1.3s ease-in-out infinite}
 @keyframes pulse{50%{transform:scale(1.22)}}
 .side.pick.serving .ball{opacity:1;background:var(--ball);box-shadow:0 0 0 3px rgba(255,255,255,.35)}
-.score{font-size:min(20vh,40vw);line-height:1;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.score{font-size:min(16vh,32vw);line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+/* Flip-clock score: one tile per digit, a shade darker than the player's color, split across the middle. */
+.cards{display:flex;gap:.06em}
+.flip{position:relative;display:block;width:.86em;height:1.14em;border-radius:.1em;perspective:7em;box-shadow:0 .03em .09em rgba(0,0,0,.3)}
+.flip .h{position:absolute;left:0;right:0;height:50%;overflow:hidden;background-color:var(--c);-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.flip .t{top:0;border-radius:.1em .1em 0 0;background-image:linear-gradient(rgba(0,0,0,.14),rgba(0,0,0,.2))}
+.flip .b{bottom:0;border-radius:0 0 .1em .1em;background-image:linear-gradient(rgba(0,0,0,.24),rgba(0,0,0,.3))}
+.flip .h b{display:block;font-size:.8em;height:1.425em;line-height:1.425em;text-align:center;font-weight:800}
+.flip .b b{transform:translateY(-50%)}
+.flip::after{content:"";position:absolute;left:0;right:0;top:50%;height:max(2px,.024em);transform:translateY(-50%);background:var(--c);z-index:3}
+.flip .ft{z-index:2;transform-origin:50% 100%;animation:ftop .15s ease-in forwards}
+.flip .fb{z-index:2;transform-origin:50% 0;transform:rotateX(90deg);animation:fbot .15s ease-out .15s forwards}
+@keyframes ftop{to{transform:rotateX(-90deg)}}
+@keyframes fbot{to{transform:rotateX(0)}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hint{position:absolute;bottom:10px;font-size:13px;opacity:.6}
 .strip{background:var(--strip);border:1px solid var(--line);border-radius:22px;padding:10px 12px;
   display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
@@ -140,7 +154,7 @@ button.ctl:focus-visible,.side:focus-visible{outline:3px solid var(--ball);outli
 @media (orientation:landscape){
   .app{flex-direction:row}
   .side{flex:1 1 0;min-width:0}
-  .score{font-size:min(44vh,20vw)}
+  .score{font-size:min(36vh,15vw)}
   .name{top:12px}
   .name select{font-size:18px;width:min(200px,26vw)}
   .hint{display:none}
@@ -157,7 +171,7 @@ button.ctl:focus-visible,.side:focus-visible{outline:3px solid var(--ball);outli
 <div class="app">
   <div class="side" id="s1" role="button" tabindex="0" aria-label="Add point for player 1">
     <div class="name"><button class="ball" aria-label="Player 1 serves first"></button><select id="n1" aria-label="Player 1"></select></div>
-    <div class="score" id="a">0</div>
+    <div class="score" id="a"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
     <div class="hint">Tap to score</div>
   </div>
   <div class="strip">
@@ -168,7 +182,7 @@ button.ctl:focus-visible,.side:focus-visible{outline:3px solid var(--ball);outli
   </div>
   <div class="side" id="s2" role="button" tabindex="0" aria-label="Add point for player 2">
     <div class="name"><button class="ball" aria-label="Player 2 serves first"></button><select id="n2" aria-label="Player 2"></select></div>
-    <div class="score" id="b">0</div>
+    <div class="score" id="b"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
     <div class="hint">Tap to score</div>
   </div>
 </div>
@@ -354,6 +368,30 @@ window.PP_CLUB = "main";
     if(m>=set.pts&&Math.abs(S.a-S.b)>=2) return S.a>S.b?0:1;
     return -1;
   }
+  /* ---------- Flip-clock score ---------- */
+  var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function half(k,d){return '<span class="h '+k+'"><b>'+d+'</b></span>';}
+  function still(c,d){c.innerHTML=half("t",d)+half("b",d);}
+  function flipTo(el,v){
+    var s=String(v), box=el.querySelector(".cards"), cards=box.children;
+    el.querySelector(".sr").textContent=s;
+    if(cards.length!==s.length){
+      box.innerHTML="";
+      for(var i=0;i<s.length;i++){var c=document.createElement("span");c.className="flip";c.setAttribute("data-v",s[i]);still(c,s[i]);box.appendChild(c);}
+      return;
+    }
+    for(var j=0;j<s.length;j++)flipCard(cards[j],s[j]);
+  }
+  function flipCard(c,d){
+    var o=c.getAttribute("data-v");
+    if(o===d)return;
+    c.setAttribute("data-v",d);
+    if(calm||document.hidden){still(c,d);return;}
+    /* New top and old bottom stay still; old top folds down, then new bottom folds in. */
+    c.innerHTML=half("t",d)+half("b",o)+half("t ft",o)+half("b fb",d);
+    c.querySelector(".fb").addEventListener("animationend",function(){if(c.getAttribute("data-v")===d)still(c,d);});
+  }
+
   var selSig="";
   function fillSel(){
     var ps=pl(), sig=JSON.stringify(ps.map(function(p){return [p.id,p.name];}));
@@ -372,7 +410,7 @@ window.PP_CLUB = "main";
   }
   function render(){
     var w=winner(), nm=names(), sv=server();
-    $("a").textContent=S.a; $("b").textContent=S.b;
+    flipTo($("a"),S.a); flipTo($("b"),S.b);
     $("tally").textContent=pwins(sel[0])+" – "+pwins(sel[1]);
     fillSel();
     board();

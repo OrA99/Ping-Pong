@@ -16,6 +16,7 @@ Single-file scoreboard for iPhone, built as one `index.html`. Plain HTML, CSS an
 ## Decisions to keep
 - Clean UI, red and charcoal paddle colors, orange ball marker, liquid-glass language slider with a calm bounce.
 - Names stay centered; the ball marker sits to the left without shifting them.
+- Scores are flip-clock tiles: one rounded tile per digit, a shade darker than the player's color (black overlay on `--c`, top half lighter than bottom), split across the middle by a thin line in the player's color, with white digits. A change flips the tile in about 0.3s (old top folds down, new bottom folds in); with reduced motion it just swaps. A visually hidden `.sr` span carries the score for screen readers.
 - The leaderboard has a fixed height so resetting it never moves the layout. Reset and Clear need a second tap ("Sure?").
 - Voice uses one plain utterance per call with the default system voice (a voice-picking version was tried and reverted).
 - Data layer: players (`id -> {name, wins, t}`) and finished games (`{id, p1, p2, n1, n2, a, b, t}`) live in `DB`, always mirrored to localStorage `ppdb`. All changes go through the `api` object, which updates `DB` immediately and, when cloud is on, also writes to Firestore.
