@@ -57,24 +57,24 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
 
 <!-- Match setup -->
 <div class="scrim" id="setup" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setupT">
-    <div class="grab"></div>
-    <div class="sh"><h2 id="setupT">New game</h2><button class="x" id="setupX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div><div class="lbl"><span class="dot r"></span>Red side</div><div class="chips" id="chips0"></div></div>
-    <div><div class="lbl"><span class="dot k"></span>Black side</div><div class="chips" id="chips1"></div></div>
-    <form class="addrow" id="setupAdd" hidden autocomplete="off"><input id="setupNew" maxlength="14" placeholder="New player name" aria-label="New player name" enterkeyhint="done"><button class="btn" type="submit">Add</button></form>
-    <div class="note" id="setupNote" aria-live="polite"></div>
-    <div class="h2h" id="setupH2h">
+  <div class="sheet setup" role="dialog" aria-modal="true" aria-labelledby="setupT">
+    <div class="grab sc-full"></div>
+    <div class="sh sc-full"><h2 id="setupT">New game</h2><button class="x" id="setupX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sc-l"><div class="lbl"><span class="dot r"></span>Red side</div><div class="chips" id="chips0"></div></div>
+    <div class="sc-l"><div class="lbl"><span class="dot k"></span>Black side</div><div class="chips" id="chips1"></div></div>
+    <form class="addrow sc-l" id="setupAdd" hidden autocomplete="off"><input id="setupNew" maxlength="14" placeholder="New player name" aria-label="New player name" enterkeyhint="done"><button class="btn" type="submit">Add</button></form>
+    <div class="note sc-l" id="setupNote" aria-live="polite"></div>
+    <div class="h2h sc-l" id="setupH2h">
       <div class="tiles small"><span class="num tr" id="sh1"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span><span class="num tk" id="sh2"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></span></div>
       <div class="t"><b id="shT"></b><span id="shS"></span></div>
     </div>
-    <div><div class="lbl">First serve</div><div class="seg" id="serveSeg"><button type="button" data-v="0"></button><button type="button" data-v="coin"><span class="coin"></span>Coin flip</button><button type="button" data-v="1"></button></div></div>
-    <div><div class="lbl">Match</div><div class="seg" data-k="bo"><button type="button" data-v="1">Single game</button><button type="button" data-v="3">Best of 3</button><button type="button" data-v="5">Best of 5</button></div></div>
-    <div class="row2">
+    <div class="sc-r"><div class="lbl">First serve</div><div class="seg" id="serveSeg"><button type="button" data-v="0"></button><button type="button" data-v="coin"><span class="coin"></span>Coin flip</button><button type="button" data-v="1"></button></div></div>
+    <div class="sc-r"><div class="lbl">Match</div><div class="seg" data-k="bo"><button type="button" data-v="1">Single game</button><button type="button" data-v="3">Best of 3</button><button type="button" data-v="5">Best of 5</button></div></div>
+    <div class="row2 sc-r">
       <div><div class="lbl">Game to</div><div class="seg" data-k="pts"><button type="button" data-v="11">11</button><button type="button" data-v="21">21</button></div></div>
       <div><div class="lbl">Serve every</div><div class="seg" data-k="every"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="5">5</button></div></div>
     </div>
-    <button class="cta" id="start" type="button">Start game</button>
+    <button class="cta sc-full" id="start" type="button">Start game</button>
   </div>
 </div>
 

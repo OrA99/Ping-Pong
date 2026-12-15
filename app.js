@@ -581,9 +581,19 @@
 
   /* ---------- Overlays: shared open/close ---------- */
   var lastFocus=null;
+  /* Everything behind the open sheet or panel is inert, so Tab and screen
+     readers stay inside it. The topmost one wins: panels, then sheets. */
+  var LAYERS=["settings","stats","setup","menu","over"];
+  function syncInert(){
+    var top=null;
+    for(var i=0;i<LAYERS.length;i++)if(!$(LAYERS[i]).hidden){top=LAYERS[i];break;}
+    $("court").inert=!!top;
+    LAYERS.forEach(function(id){$(id).inert=!!top&&id!==top;});
+  }
   function show(id,focusSel){
     var o=$(id);
     if(o.hidden){lastFocus=document.activeElement;o.hidden=false;}
+    syncInert();
     var f=focusSel&&o.querySelector(focusSel);
     if(f)try{f.focus({preventScroll:true});}catch(e){}
   }
@@ -591,6 +601,7 @@
     var o=$(id);
     if(o.hidden)return;
     o.hidden=true;
+    syncInert();
     if(lastFocus&&document.contains(lastFocus)&&!lastFocus.closest("[hidden]"))try{lastFocus.focus({preventScroll:true});}catch(e){}
   }
   ["menu","setup","over"].forEach(function(id){
