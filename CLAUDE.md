@@ -1,6 +1,6 @@
 # Ping Pong Score
 
-Single-file scoreboard for iPhone, built as one `index.html`. Plain HTML, CSS and JavaScript, no build step. The only external code is the Firebase SDK (13.5.1), loaded from gstatic.com by dynamic `import()`. The app needs the Firebase database to work: until `window.PP_FIREBASE` is set it shows "Database not set up".
+Single-file scoreboard for iPhone, built as one `index.html`. Plain HTML, CSS and JavaScript, no build step. The only external code is supabase-js 2.119.2 (UMD build from cdn.jsdelivr.net, added as a script tag at start). The app needs its Supabase database: `window.PP_SUPABASE` ({url, key}, publishable key) and `window.PP_CLUB` are set in the small script near the end of `index.html`.
 
 ## How it works
 - Tap a player's half to add a point. Games go to 11 (or 21), win by 2.
@@ -21,13 +21,15 @@ Single-file scoreboard for iPhone, built as one `index.html`. Plain HTML, CSS an
 - Scores are flip-clock tiles: one rounded tile per digit, a shade darker than the player's color (black overlay on `--c`, top half lighter than bottom), split across the middle by a thin line in the player's color, with white digits. A change flips the tile in about 0.3s (old top folds down, new bottom folds in); with reduced motion it just swaps. A visually hidden `.sr` span carries the score for screen readers.
 - The leaderboard has a fixed height so resetting it never moves the layout. Reset and Clear need a second tap ("Sure?").
 - Voice uses one plain utterance per call with the default system voice (a voice-picking version was tried and reverted).
-- Data lives only in the Firebase database (Firestore, `clubs/{PP_CLUB}/players` and `clubs/{PP_CLUB}/games`, anonymous Auth, rules in `firestore.rules`). Nothing is written to localStorage for players, wins or history; Firestore's persistent offline cache (IndexedDB) is kept on purpose so the app opens offline and queues writes. `DB` is only the in-memory copy filled by live listeners. All changes go through the `api` object, which updates `DB` at once and writes to Firestore (queued until connected). Wins use `increment()`.
-- Without a config, or if Firebase can't be reached on first load, the status line and the players list say why ("Database not set up", "Can't reach the database (code)", "Connecting to the database…"), and scoring and adding players are blocked.
-- Old on-phone data from earlier versions (`ppdb`, or `pprec`/`pplog`/`ppnames`) is uploaded once, after the server's data has loaded: players are merged by name (case-insensitive, wins added), games are copied with mapped ids, the phone's selected players are kept, and then those keys are deleted. An empty club with nothing to upload starts with Player 1 and Player 2.
+- Data lives in Supabase: tables `players` (id, club, name, wins, t) and `games` (id, club, p1, p2, n1, n2, a, b, t), every row tagged with the club, created by `supabase.sql` (open RLS policies for anon, no logins; `add_win(pid, d)` RPC changes wins atomically; tables in the `supabase_realtime` publication). Firebase was used before and was replaced because it needed setup the user didn't want.
+- Data flow: `base` is the last copy loaded from the server (also kept on the phone as the offline copy, `ppcache`, chosen by the user); `out` is the queue of changes not yet sent (`ppout`). `DB` = `base` with `out` applied; it is what the app shows. Every change goes through `api` -> `act(op)`: queued, applied to `DB`, then `flush()` sends the queue in order (network error: keep it and retry every 5s and on `online`; other error: drop it, show the message, reload). `fetchAll()` reloads both tables, but waits while changes are queued so nothing is counted twice. Reloads happen on realtime events (debounced), every 20s while visible, and on returning to the page, because live updates can drop.
+- Without config the status says "Database not set up"; with no offline copy and no connection it says "Can't reach the database", and scoring and adding players are blocked. With an offline copy the app works and says "Offline…".
+- Old on-phone data from earlier versions (`ppdb`, or `pprec`/`pplog`/`ppnames`) is uploaded once after the first server load, as one queued "bulk" change: players merged by name (case-insensitive, wins added via `add_win`), games copied with mapped ids, the phone's selected players kept; those keys are deleted only after the upload succeeds. An empty club with nothing to upload starts with Player 1 and Player 2.
+- Tested against the real project (with throwaway `__test_…` clubs, cleaned up after): upload of old data, two phones, wins, undo, add/rename/delete players, offline win queued across a reload and sent when back online. Realtime could not be checked from the sandbox (its proxy carries no WebSockets).
 - Per-phone preferences stay in localStorage by choice: selected players (`ppsel`), umpire language, voice on/off, points, serve interval, keep screen on, voice commands (`ppset`).
 - The current game in progress is not saved; only finished games are.
 
 ## Possible next steps
 - Match mode (best of 3, 5 or 7) with a match winner.
 - Random first-serve coin flip.
-- Host on GitHub Pages.
+- Host on GitHub Pages (needed for https: voice commands).

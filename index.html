@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ping Pong Score</title>
-<meta name="claude:search" content="A ping pong scoreboard for games to 11, win by 2. Tap a player’s half to add a point; a ball marker shows who serves, switching every five points. Pick players from a managed player list; tracks lifetime wins on a leaderboard, stored in a Firebase database, keeps a history of finished games, and has settings for 11 or 21 points and the serve interval, with undo and new game. Red and charcoal paddle colors, works in portrait and landscape on a phone.">
+<meta name="claude:search" content="A ping pong scoreboard for games to 11, win by 2. Tap a player’s half to add a point; a ball marker shows who serves, switching every five points. Pick players from a managed player list; tracks lifetime wins on a leaderboard, stored in a Supabase database, keeps a history of finished games, and has settings for 11 or 21 points and the serve interval, with undo and new game. Red and charcoal paddle colors, works in portrait and landscape on a phone.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ping Pong">
@@ -216,11 +216,12 @@ button.ctl:focus-visible,.side:focus-visible{outline:3px solid var(--ball);outli
   </div>
 </div>
 <script>
-/* Database (Firebase Firestore). Players, wins and history are stored only there.
-   Paste your Firebase web app config here,
-   e.g. {apiKey:"...", authDomain:"...", projectId:"...", appId:"..."}.
-   Until it is set, the app shows "Database not set up". */
-window.PP_FIREBASE = null;
+/* Database (Supabase). Players, wins and history are stored there; the tables
+   are created by supabase.sql. The publishable key is meant to be public. */
+window.PP_SUPABASE = {
+  url: "https://rckddekokaoxlxksnxus.supabase.co",
+  key: "sb_publishable_WN666Ct3cvnS2ik2VjtFBg_ftEhgHgd"
+};
 /* Everyone using the same club name shares players, wins and history. */
 window.PP_CLUB = "main";
 </script>
@@ -237,50 +238,198 @@ window.PP_CLUB = "main";
   if(ss){if(ss.pts===21)set.pts=21;if([1,2,5].indexOf(ss.every)>-1)set.every=ss.every;if(ss.wake===false)set.wake=false;if(ss.cmd===false)set.cmd=false;}
 
   /* ---------- Data: players and finished games ----------
-     Stored only in the Firebase database (Firestore: clubs/{club}/players and
-     clubs/{club}/games). Nothing is saved on the device except Firestore's own
-     offline cache. DB is the in-memory copy, filled by live listeners.
+     Stored in the Supabase database (tables players and games, rows tagged with
+     the club). DB is what the app shows: the last copy loaded from the server
+     ("base", also kept on the phone as an offline copy in ppcache) with the
+     changes still waiting to be sent ("out", kept in ppout) applied on top.
      DB.players: id -> {name, wins, t}
      DB.games:   newest first, {id, p1, p2, n1, n2, a, b, t} */
+  var cfg=window.PP_SUPABASE, sb=null, club=String(window.PP_CLUB||"main");
+  var dbState=(cfg&&cfg.url&&cfg.key)?"connecting":"none", dbErr="";
   var DB={players:{},games:[]}, sel=[null,null];
-  var cfg=window.PP_FIREBASE, remote=null, queue=[];
-  var dbState=(cfg&&cfg.projectId)?"connecting":"none", dbErr="";
+  var base={players:{},games:[]}, out=lj("ppout",[]), flushing=false, needFetch=false, seeded=false;
+  if(!Array.isArray(out))out=[];
   function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
-  function rem(f){if(remote)f(remote);else queue.push(f);}
+  function clone(x){return JSON.parse(JSON.stringify(x));}
   function commit(){changed();}
-  function online(){return !!remote;}
+  function online(){return dbState==="ready";}
   /* Why there are no players to show yet. */
   function dbMsg(){
     if(dbState==="none")return "Database not set up";
     if(dbState==="error")return "Can't reach the database"+(dbErr?" ("+dbErr+")":"");
     return "Connecting to the database…";
   }
+  /* A change, applied to a copy of the data. The same objects are queued and sent. */
+  function apply(o,D){
+    var P=D.players;
+    if(o.k==="addP")P[o.id]={name:o.name,wins:o.wins||0,t:o.t};
+    else if(o.k==="ren"){if(P[o.id])P[o.id].name=o.name;}
+    else if(o.k==="delP")delete P[o.id];
+    else if(o.k==="win"){if(P[o.id])P[o.id].wins=Math.max(0,(P[o.id].wins||0)+o.d);}
+    else if(o.k==="addG"){D.games=D.games.filter(function(g){return g.id!==o.g.id;});D.games.unshift(clone(o.g));D.games.sort(function(x,y){return y.t-x.t;});}
+    else if(o.k==="delG")D.games=D.games.filter(function(g){return g.id!==o.id;});
+    else if(o.k==="reset")Object.keys(P).forEach(function(id){P[id].wins=0;});
+    else if(o.k==="clear")D.games=[];
+    else if(o.k==="bulk"){
+      o.players.forEach(function(r){P[r.id]={name:r.name,wins:r.wins||0,t:r.t};});
+      o.wins.forEach(function(w){if(P[w[0]])P[w[0]].wins=(P[w[0]].wins||0)+w[1];});
+      o.games.forEach(function(g){apply({k:"addG",g:g},D);});
+    }
+  }
+  function rebuild(){DB=clone(base);out.forEach(function(o){apply(o,DB);});commit();}
+  function saveOut(){lset("ppout",JSON.stringify(out));}
+  function act(o){out.push(o);saveOut();apply(o,DB);commit();flush();}
   var api={
-    addPlayer:function(name){var id=uid(),p={name:name,wins:0,t:Date.now()};DB.players[id]=p;rem(function(r){r.set("players",id,p);});commit();return id;},
-    rename:function(id,name){if(!DB.players[id])return;DB.players[id].name=name;rem(function(r){r.upd("players",id,{name:name});});commit();},
-    remove:function(id){delete DB.players[id];rem(function(r){r.del("players",id);});commit();},
-    win:function(id,d){var p=DB.players[id];if(!p)return;p.wins=Math.max(0,(p.wins||0)+d);rem(function(r){r.inc("players",id,"wins",d);});commit();},
-    addGame:function(g){g.id=uid();DB.games.unshift(g);var c={p1:g.p1,p2:g.p2,n1:g.n1,n2:g.n2,a:g.a,b:g.b,t:g.t};rem(function(r){r.set("games",g.id,c);});commit();return g.id;},
-    delGame:function(id){DB.games=DB.games.filter(function(g){return g.id!==id;});rem(function(r){r.del("games",id);});commit();},
-    resetWins:function(){var ids=Object.keys(DB.players);ids.forEach(function(id){DB.players[id].wins=0;});rem(function(r){r.many(ids.map(function(id){return ["upd","players",id,{wins:0}];}));});commit();},
-    clearGames:function(){var ids=DB.games.map(function(g){return g.id;});DB.games=[];rem(function(r){r.many(ids.map(function(id){return ["del","games",id];}));});commit();}
+    addPlayer:function(name){var id=uid();act({k:"addP",id:id,name:name,wins:0,t:Date.now()});return id;},
+    rename:function(id,name){act({k:"ren",id:id,name:name});},
+    remove:function(id){act({k:"delP",id:id});},
+    win:function(id,d){act({k:"win",id:id,d:d});},
+    addGame:function(g){g.id=uid();act({k:"addG",g:{id:g.id,p1:g.p1,p2:g.p2,n1:g.n1,n2:g.n2,a:g.a,b:g.b,t:g.t}});return g.id;},
+    delGame:function(id){act({k:"delG",id:id});},
+    resetWins:function(){act({k:"reset"});},
+    clearGames:function(){act({k:"clear"});}
   };
+  function prow(id,r){return {id:id,club:club,name:r.name,wins:r.wins||0,t:r.t||Date.now()};}
+  function grow(g){return {id:g.id,club:club,p1:g.p1,p2:g.p2,n1:String(g.n1||""),n2:String(g.n2||""),a:g.a,b:g.b,t:g.t};}
+  /* Sends one change. Resolves to null, or the error. */
+  function send(o){
+    var P=sb.from("players"), G=sb.from("games"), q;
+    if(o.k==="addP")q=P.upsert(prow(o.id,o));
+    else if(o.k==="ren")q=P.update({name:o.name}).eq("id",o.id);
+    else if(o.k==="delP")q=P.delete().eq("id",o.id);
+    else if(o.k==="win")q=sb.rpc("add_win",{pid:o.id,d:o.d});
+    else if(o.k==="addG")q=G.upsert(grow(o.g));
+    else if(o.k==="delG")q=G.delete().eq("id",o.id);
+    else if(o.k==="reset")q=P.update({wins:0}).eq("club",club);
+    else if(o.k==="clear")q=G.delete().eq("club",club);
+    else if(o.k==="bulk"){
+      return Promise.resolve(o.players.length?P.upsert(o.players.map(function(r){return prow(r.id,r);})):{error:null})
+        .then(function(r){if(r.error)return r.error;return o.games.length?G.upsert(o.games.map(grow)):{error:null};})
+        .then(function(r){
+          if(r&&r.error)return r.error;
+          var chain=Promise.resolve(null);
+          o.wins.forEach(function(w){chain=chain.then(function(e){return e||sb.rpc("add_win",{pid:w[0],d:w[1]}).then(function(x){return x.error;});});});
+          return chain;
+        });
+    }
+    else return Promise.resolve(null);
+    return Promise.resolve(q).then(function(r){return r.error||null;},function(e){return e||{message:"network"};});
+  }
+  function isNet(e){return !e.code||/fetch|network|load failed|timed? ?out|offline/i.test(String(e.message||""));}
+  /* Sends waiting changes in order. Stops on a network error and retries later. */
+  function flush(){
+    if(flushing||!sb||!out.length)return;
+    flushing=true;
+    send(out[0]).then(function(e){
+      flushing=false;
+      if(e&&isNet(e)){status();setTimeout(flush,5000);return;}
+      var o=out.shift();saveOut();
+      if(e){dbErr=String(e.code||"");setSync("A change was refused by the database ("+(e.message||e.code)+").");needFetch=true;}
+      else{apply(o,base);if(o.old)OLD_KEYS.forEach(function(k){try{localStorage.removeItem(k);}catch(x){}});}
+      if(out.length)flush();
+      else if(needFetch)fetchAll();
+      status();
+    });
+  }
+  function status(){
+    if(dbState==="none")return setSync("Not set up. Add the Supabase URL and key to index.html.");
+    if(out.length)return setSync("Offline. "+out.length+(out.length===1?" change":" changes")+" will sync when back online.");
+    if(dbState==="ready")setSync(offline?"Offline. Showing the last saved copy.":"Synced");
+  }
+  var offline=false;
+  /* Loads both tables. Skipped while changes are being sent, then done after. */
+  function fetchAll(){
+    if(!sb)return;
+    if(flushing||out.length){needFetch=true;flush();return;}
+    needFetch=false;
+    Promise.all([
+      sb.from("players").select("id,name,wins,t").eq("club",club),
+      sb.from("games").select("id,p1,p2,n1,n2,a,b,t").eq("club",club).order("t",{ascending:false})
+    ]).then(function(r){
+      var e=r[0].error||r[1].error;
+      if(e)throw e;
+      if(flushing||out.length){needFetch=true;return;}
+      var nb={players:{},games:[]};
+      r[0].data.forEach(function(x){nb.players[x.id]={name:String(x.name||"?"),wins:+x.wins||0,t:+x.t||0};});
+      nb.games=r[1].data.map(function(x){return {id:x.id,p1:x.p1,p2:x.p2,n1:String(x.n1||""),n2:String(x.n2||""),a:+x.a||0,b:+x.b||0,t:+x.t||0};});
+      base=nb;lset("ppcache",JSON.stringify({club:club,players:nb.players,games:nb.games}));
+      dbState="ready";offline=false;dbErr="";
+      rebuild();status();seed();
+    }).catch(function(e){
+      dbErr=e&&e.code?String(e.code):"";
+      offline=true;
+      if(dbState!=="ready"){dbState="error";selSig="";render();setSync("Can't reach the database"+(dbErr?" ("+dbErr+")":"")+".");}
+      else status();
+    });
+  }
   /* Data saved on this phone by older versions (ppdb, or the name-based
-     pprec/pplog/ppnames). Uploaded to the database once, then removed. */
+     pprec/pplog/ppnames). Uploaded once, merged by name, then removed. */
   var OLD_KEYS=["ppdb","pprec","pplog","ppnames"];
   function readOld(){
-    var out={players:{},games:[]}, d=lj("ppdb",null);
+    var o={players:{},games:[]}, d=lj("ppdb",null);
     if(d&&d.players&&typeof d.players==="object"){
-      Object.keys(d.players).forEach(function(id){var p=d.players[id];if(p&&p.name)out.players[id]={name:String(p.name).slice(0,14),wins:+p.wins||0,t:+p.t||Date.now()};});
-      if(Array.isArray(d.games))out.games=d.games.filter(function(g){return g&&g.id&&g.p1&&g.p2;});
+      Object.keys(d.players).forEach(function(id){var p=d.players[id];if(p&&p.name)o.players[id]={name:String(p.name).trim().slice(0,14),wins:+p.wins||0,t:+p.t||Date.now()};});
+      if(Array.isArray(d.games))o.games=d.games.filter(function(g){return g&&g.id&&g.p1&&g.p2;});
     }else{
       var rec=lj("pprec",{})||{}, log=lj("pplog",[]), nm=lj("ppnames",null), byName={}, now=Date.now(), n=0;
-      var add=function(x){x=String(x||"").trim().slice(0,14);if(!x)return null;var k=x.toLowerCase();if(byName[k])return byName[k];var id=uid()+(n++);out.players[id]={name:x,wins:0,t:now+n};byName[k]=id;return id;};
-      if(Array.isArray(nm))out.sel=[add(nm[0]),add(nm[1])];
-      Object.keys(rec).forEach(function(x){var id=add(x);if(id)out.players[id].wins+=(+rec[x]||0);});
-      if(Array.isArray(log))log.forEach(function(g,i){var p1=add(g.n1),p2=add(g.n2);if(!p1||!p2)return;out.games.push({id:uid()+"g"+i,p1:p1,p2:p2,n1:out.players[p1].name,n2:out.players[p2].name,a:+g.a||0,b:+g.b||0,t:now-i});});
+      var add=function(x){x=String(x||"").trim().slice(0,14);if(!x)return null;var k=x.toLowerCase();if(byName[k])return byName[k];var id=uid()+(n++);o.players[id]={name:x,wins:0,t:now+n};byName[k]=id;return id;};
+      if(Array.isArray(nm))o.sel=[add(nm[0]),add(nm[1])];
+      Object.keys(rec).forEach(function(x){var id=add(x);if(id)o.players[id].wins+=(+rec[x]||0);});
+      if(Array.isArray(log))log.forEach(function(g,i){var p1=add(g.n1),p2=add(g.n2);if(!p1||!p2)return;o.games.push({id:uid()+"g"+i,p1:p1,p2:p2,n1:o.players[p1].name,n2:o.players[p2].name,a:+g.a||0,b:+g.b||0,t:now-i});});
     }
-    return Object.keys(out.players).length?out:null;
+    return Object.keys(o.players).length?o:null;
+  }
+  /* After the first load from the server: bring over old on-phone data, or start an empty club. */
+  function seed(){
+    if(seeded)return;
+    seeded=true;
+    var old=readOld();
+    if(old){
+      var byName={}, map={}, op={k:"bulk",players:[],games:[],wins:[],old:true};
+      Object.keys(DB.players).forEach(function(id){byName[String(DB.players[id].name).toLowerCase()]=id;});
+      Object.keys(old.players).forEach(function(id){
+        var p=old.players[id], hit=byName[p.name.toLowerCase()];
+        if(hit){map[id]=hit;if(p.wins)op.wins.push([hit,p.wins]);}
+        else{map[id]=id;byName[p.name.toLowerCase()]=id;op.players.push({id:id,name:p.name,wins:p.wins||0,t:p.t||Date.now()});}
+      });
+      old.games.forEach(function(g){
+        if(!map[g.p1]||!map[g.p2])return;
+        op.games.push({id:g.id,p1:map[g.p1],p2:map[g.p2],n1:String(g.n1||""),n2:String(g.n2||""),a:+g.a||0,b:+g.b||0,t:+g.t||0});
+      });
+      var os=old.sel||savedSel;
+      act(op);
+      /* Keep the players this phone had selected. */
+      if(os&&(map[os[0]]||map[os[1]])){var ns=[map[os[0]]||sel[0],map[os[1]]||sel[1]];if(ns[0]!==ns[1]&&DB.players[ns[0]]&&DB.players[ns[1]]){sel=ns;saveSel();render();}}
+    }else if(!Object.keys(DB.players).length){
+      api.addPlayer("Player 1");api.addPlayer("Player 2");
+    }
+  }
+  function startDb(){
+    /* Show the offline copy at once, if this phone has one for this club. */
+    var c=lj("ppcache",null);
+    if(c&&c.club===club&&c.players){base={players:c.players,games:Array.isArray(c.games)?c.games:[]};dbState="ready";offline=true;rebuild();status();}
+    else if(out.length){rebuild();}
+    var sc=document.createElement("script");
+    sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js";
+    sc.onload=function(){
+      try{sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:false,autoRefreshToken:false}});}
+      catch(e){dbErr="client";if(dbState!=="ready"){dbState="error";render();}setSync("Can't start the database client.");return;}
+      var kick=null;
+      function soon(){clearTimeout(kick);kick=setTimeout(fetchAll,300);}
+      try{
+        sb.channel("pp-"+club)
+          .on("postgres_changes",{event:"*",schema:"public",table:"players"},soon)
+          .on("postgres_changes",{event:"*",schema:"public",table:"games"},soon)
+          .subscribe();
+      }catch(e){}
+      flush();fetchAll();
+    };
+    sc.onerror=function(){dbErr="offline";offline=true;if(dbState!=="ready"){dbState="error";render();setSync("Can't reach the database.");}else status();};
+    document.head.appendChild(sc);
+    /* Live updates can drop; also check every 20 seconds and when coming back. */
+    setInterval(function(){if(document.visibilityState==="visible"){flush();fetchAll();}},20000);
+    window.addEventListener("online",function(){flush();fetchAll();});
+    document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){flush();fetchAll();}});
   }
   function pl(byAge){
     return Object.keys(DB.players).map(function(id){var p=DB.players[id];return {id:id,name:String(p.name),wins:p.wins||0,t:p.t||0};})
@@ -313,109 +462,8 @@ window.PP_CLUB = "main";
     });
     if(ch)saveSel();
   }
-
-  /* ---------- Firebase ---------- */
-  var syncTxt=dbState==="none"?"Not set up. Add the Firebase config to index.html.":"Connecting…";
+  var syncTxt=dbState==="none"?"Not set up. Add the Supabase URL and key to index.html.":"Connecting…";
   function setSync(t){syncTxt=t;var e=$("sync");if(e)e.textContent=t;}
-  function fail(e){
-    dbErr=e&&e.code?String(e.code).replace(/^(auth|firestore)\//,""):"";
-    setSync("Can't reach the database"+(dbErr?" ("+dbErr+")":"")+".");
-    try{console.warn(e);}catch(x){}
-    if(!remote){dbState="error";selSig="";render();}
-  }
-  function startCloud(){
-    var B="https://www.gstatic.com/firebasejs/13.5.1/";
-    Promise.all([import(B+"firebase-app.js"),import(B+"firebase-auth.js"),import(B+"firebase-firestore.js")]).then(function(m){
-      var A=m[0],U=m[1],F=m[2],app=A.initializeApp(cfg),fs;
-      try{fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});}catch(e){fs=F.getFirestore(app);}
-      var auth=U.getAuth(app), wired=false;
-      U.onAuthStateChanged(auth,function(u){
-        if(u){if(!wired){wired=true;wire(F,fs);}return;}
-        U.signInAnonymously(auth).catch(fail);
-      });
-    }).catch(fail);
-  }
-  function wire(F,fs){
-    var club=String(window.PP_CLUB||"main");
-    function ref(c,id){return F.doc(fs,"clubs",club,c,id);}
-    remote={
-      set:function(c,id,d){F.setDoc(ref(c,id),d).catch(fail);},
-      upd:function(c,id,d){F.updateDoc(ref(c,id),d).catch(fail);},
-      del:function(c,id){F.deleteDoc(ref(c,id)).catch(fail);},
-      inc:function(c,id,k,d){var o={};o[k]=F.increment(d);F.updateDoc(ref(c,id),o).catch(fail);},
-      /* ops: ["set"|"upd"|"del"|"inc", collection, id, data]; resolves when the server has them. */
-      many:function(ops){
-        var done=[];
-        for(var i=0;i<ops.length;i+=400){
-          var b=F.writeBatch(fs);
-          ops.slice(i,i+400).forEach(function(o){
-            var r=ref(o[1],o[2]);
-            if(o[0]==="del")b.delete(r);
-            else if(o[0]==="set")b.set(r,o[3]);
-            else if(o[0]==="inc")b.update(r,{wins:F.increment(o[3])});
-            else b.update(r,o[3]);
-          });
-          done.push(b.commit());
-        }
-        var all=Promise.all(done);all.catch(fail);return all;
-      }
-    };
-    dbState="connecting";
-    queue.splice(0).forEach(function(f){f(remote);});
-    var srv={p:false,g:false}, seeded=false;
-    function status(s){setSync(s.metadata.fromCache?"Offline. Changes will sync when back online.":"Synced");}
-    /* Runs once the server's data is in: brings over old on-phone data, or starts an empty club. */
-    function seed(){
-      if(seeded||!srv.p||!srv.g)return;
-      seeded=true;
-      var old=readOld(), ops=[], map={};
-      if(old){
-        var byName={};
-        Object.keys(DB.players).forEach(function(id){byName[String(DB.players[id].name).toLowerCase()]=id;});
-        Object.keys(old.players).forEach(function(id){
-          var p=old.players[id], hit=byName[p.name.toLowerCase()];
-          if(hit){map[id]=hit;if(p.wins)ops.push(["inc","players",hit,p.wins]);}
-          else{
-            map[id]=id;byName[p.name.toLowerCase()]=id;
-            var np={name:p.name,wins:p.wins||0,t:p.t||Date.now()};
-            DB.players[id]=np;/* show it now; the listener confirms it */
-            ops.push(["set","players",id,np]);
-          }
-        });
-        old.games.forEach(function(g){
-          if(!map[g.p1]||!map[g.p2])return;
-          ops.push(["set","games",g.id,{p1:map[g.p1],p2:map[g.p2],n1:String(g.n1||""),n2:String(g.n2||""),a:+g.a||0,b:+g.b||0,t:+g.t||0}]);
-        });
-        /* Keep the players this phone had selected (saved before the database loaded). */
-        var os=old.sel||savedSel;
-        if(os&&(map[os[0]]||map[os[1]])){var ns=[map[os[0]]||sel[0],map[os[1]]||sel[1]];if(ns[0]!==ns[1]){sel=ns;saveSel();}}
-      }else if(!Object.keys(DB.players).length){
-        var t=Date.now();
-        ops.push(["set","players",uid()+"a",{name:"Player 1",wins:0,t:t}]);
-        ops.push(["set","players",uid()+"b",{name:"Player 2",wins:0,t:t+1}]);
-      }
-      if(!ops.length)return;
-      remote.many(ops).then(function(){OLD_KEYS.forEach(function(k){try{localStorage.removeItem(k);}catch(e){}});});
-    }
-    F.onSnapshot(F.collection(fs,"clubs",club,"players"),{includeMetadataChanges:true},function(s){
-      status(s);
-      if(s.metadata.fromCache&&s.empty&&!srv.p)return;
-      var o={};
-      s.forEach(function(d){var x=d.data();o[d.id]={name:String(x.name||"?"),wins:+x.wins||0,t:+x.t||0};});
-      DB.players=o;dbState="ready";
-      if(!s.metadata.fromCache)srv.p=true;
-      seed();commit();
-    },fail);
-    F.onSnapshot(F.collection(fs,"clubs",club,"games"),{includeMetadataChanges:true},function(s){
-      if(s.metadata.fromCache&&s.empty&&!srv.g)return;
-      var arr=[];
-      s.forEach(function(d){var x=d.data();arr.push({id:d.id,p1:x.p1,p2:x.p2,n1:String(x.n1||""),n2:String(x.n2||""),a:+x.a||0,b:+x.b||0,t:+x.t||0});});
-      arr.sort(function(x,y){return y.t-x.t;});
-      DB.games=arr;
-      if(!s.metadata.fromCache)srv.g=true;
-      seed();commit();
-    },fail);
-  }
 
   /* ---------- Game ---------- */
   function names(){return [pname(sel[0])||"Player 1",pname(sel[1])||"Player 2"];}
@@ -896,7 +944,7 @@ window.PP_CLUB = "main";
   var savedSel=lj("ppsel",null);
   if(Array.isArray(savedSel))sel=[savedSel[0]||null,savedSel[1]||null];
   render();
-  if(dbState==="connecting")startCloud();
+  if(dbState==="connecting")startDb();
 })();
 </script>
 </body>
