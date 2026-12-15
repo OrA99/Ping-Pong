@@ -1,4 +1,4 @@
-/* Ping Pong Score. Plain JavaScript, no build step. index.html loads this file. */
+/* What’s the Score? (ping pong for now). Plain JavaScript, no build step. index.html loads this file. */
 (function(){
   "use strict";
   var $=function(i){return document.getElementById(i)};

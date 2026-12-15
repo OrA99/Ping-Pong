@@ -1,4 +1,4 @@
-# Ping Pong Score
+# What’s the Score?
 
 A ping pong scoreboard for the phone: `index.html`, `app.css` and `app.js`, no build step. Pick two players and the match length, tap a half to score (or say "ping, point red"), and the rankings, head-to-head records and history update. Single games or best of 3 or 5, light or dark theme.
 

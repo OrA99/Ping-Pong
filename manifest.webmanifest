@@ -1,6 +1,6 @@
 {
-  "name": "Ping Pong Score",
-  "short_name": "Ping Pong",
+  "name": "What’s the Score?",
+  "short_name": "What’s the Score?",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

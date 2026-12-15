@@ -409,9 +409,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   82%{transform:translateY(calc(var(--rest) - var(--th)*.35));animation-timing-function:cubic-bezier(.5,0,.6,1)}
   100%{transform:translateY(var(--rest))}}
 #splash .spw{position:absolute;left:0;right:0;top:calc(50vh + var(--th)/2 + var(--th)*.15);text-align:center;color:#fff;
-  font:800 calc(var(--th)*.21)/1 var(--fd);letter-spacing:.24em;text-indent:.24em;text-transform:uppercase;
+  font:800 min(calc(var(--th)*.2),7.4vw)/1 var(--fd);letter-spacing:.12em;text-indent:.12em;white-space:nowrap;text-transform:uppercase;
   animation:spWord .55s cubic-bezier(.2,.9,.3,1) 1.15s both}
-@keyframes spWord{from{clip-path:inset(0 50%);letter-spacing:.7em;text-indent:.7em;opacity:0}}
+@keyframes spWord{from{clip-path:inset(0 50%);letter-spacing:.4em;text-indent:.4em;opacity:0}}
 #splash.out{background:transparent;pointer-events:none}
 #splash.out .sh.r{animation:spOutL .42s cubic-bezier(.6,0,.8,.4) both}
 #splash.out .sh.k{animation:spOutR .42s cubic-bezier(.6,0,.8,.4) both}
