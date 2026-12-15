@@ -1,12 +1,14 @@
 # Ping Pong Score
 
-Single-file scoreboard for iPhone, built as one `index.html` (the file is currently named `pingpong.html`). Plain HTML, CSS and JavaScript, no build step and no dependencies.
+Single-file scoreboard for iPhone, built as one `index.html`. Plain HTML, CSS and JavaScript, no build step. The only external code is the Firebase SDK (13.5.1), loaded from gstatic.com by dynamic `import()` and only when cloud sync is configured.
 
 ## How it works
 - Tap a player's half to add a point. Games go to 11 (or 21), win by 2.
 - Serve switches every 5 points by default (1, 2 or 5 in settings). From one point before the target on both sides (deuce), it switches every point.
 - At 0-0 both players show a ball marker. Tap a ball to choose who serves first. After a game ends, tapping a score starts a new game at 0-0 without adding the point.
-- Leaderboard of lifetime wins by player name, with undo (undoing a winning point removes the win and the history entry).
+- Players are chosen from a dropdown (`<select>`) on each half, not typed. Picking the player who is on the other side swaps them. The last option, "+ Add player…", opens settings with the new-player field focused and puts the new player on that side. The dropdowns are locked during a game; changing players after a game ends starts a new game.
+- Player management in the settings sheet: add, rename (edit the name inline) and delete (second tap "Sure?"). Names are unique (case-insensitive), max 14 characters. At least two players must remain, and a player in the current game can't be deleted. History keeps the name stored at game time if the player is later deleted.
+- Leaderboard of lifetime wins by player, with undo (undoing a winning point removes the win and that game's history entry, by id).
 - Voice umpire using the browser speech engine, in English or Hebrew (flag slider), server's score first. Hebrew numbers are spelled out up to 25.
 - Settings sheet (sliders icon): points per game, serve interval, keep screen on (Wake Lock), game history, restore defaults. Points and serve interval are locked during a game.
 - Works in portrait and landscape. In landscape the controls and leaderboard sit in a center column.
@@ -16,9 +18,12 @@ Single-file scoreboard for iPhone, built as one `index.html` (the file is curren
 - Names stay centered; the ball marker sits to the left without shifting them.
 - The leaderboard has a fixed height so resetting it never moves the layout. Reset and Clear need a second tap ("Sure?").
 - Voice uses one plain utterance per call with the default system voice (a voice-picking version was tried and reverted).
-- State is saved in localStorage: names, wins, history, language, voice, settings.
+- Data layer: players (`id -> {name, wins, t}`) and finished games (`{id, p1, p2, n1, n2, a, b, t}`) live in `DB`, always mirrored to localStorage `ppdb`. All changes go through the `api` object, which updates `DB` immediately and, when cloud is on, also writes to Firestore.
+- Cloud sync: set `window.PP_FIREBASE` (the Firebase web config) in the small script near the end of `index.html`. Data lives in Firestore under `clubs/{PP_CLUB}/players` and `clubs/{PP_CLUB}/games`, with anonymous Auth and the rules in `firestore.rules`. Live listeners keep every phone up to date; the persistent cache works offline. Wins use `increment()`. If the club is empty on first connect, the device uploads its local data (or creates Player 1 and Player 2). If Firebase can't connect at all, the app runs on local data for that visit.
+- Per-device settings stay in localStorage: selected players (`ppsel`), language, voice, points, serve interval, wake lock. Old name-based keys (`pprec`, `pplog`, `ppnames`) are migrated into `ppdb` once.
+- The current game in progress is not saved; only finished games are.
 
 ## Possible next steps
 - Match mode (best of 3, 5 or 7) with a match winner.
 - Random first-serve coin flip.
-- Rename to `index.html` and host on GitHub Pages.
+- Host on GitHub Pages.
