@@ -8,13 +8,15 @@
   function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
 
   /* ---------- Per-phone settings (ppset) ---------- */
-  var set={pts:11,every:5,wake:true,cmd:true,bo:1,theme:"system"};
+  var set={pts:11,every:5,wake:true,cmd:true,ping:true,hear:false,bo:1,theme:"system"};
   var ss=lj("ppset",null);
   if(ss){
     if(ss.pts===21)set.pts=21;
     if([1,2,5].indexOf(ss.every)>-1)set.every=ss.every;
     if(ss.wake===false)set.wake=false;
     if(ss.cmd===false)set.cmd=false;
+    if(ss.ping===false)set.ping=false;
+    if(ss.hear===true)set.hear=true;
     if(ss.bo===3||ss.bo===5)set.bo=ss.bo;
     if(ss.theme==="dark"||ss.theme==="light")set.theme=ss.theme;
   }
@@ -1005,7 +1007,7 @@
     $("tc").setAttribute("content",bg||"#000000");
   }
   if(mq){if(mq.addEventListener)mq.addEventListener("change",applyTheme);else if(mq.addListener)mq.addListener(applyTheme);}
-  var CMD_HINT=$("cmdh").textContent;
+  
   function syncSettings(){
     var lk=locked();
     $("settings").querySelectorAll(".seg[data-k]").forEach(function(sg){
@@ -1018,9 +1020,11 @@
       });
     });
     $("lockn").hidden=!lk;
-    var tv={voice:voiceOn,cmd:set.cmd,wake:set.wake};
+    var tv={voice:voiceOn,cmd:set.cmd,wake:set.wake,ping:set.ping,hear:set.hear};
     document.querySelectorAll("button.tg[data-t]").forEach(function(b){var on=!!tv[b.getAttribute("data-t")];b.classList.toggle("on",on);b.setAttribute("aria-checked",String(on));});
-    $("cmdh").textContent=denied?"Microphone access is blocked. Allow it for this site in your browser settings, then turn this off and on.":CMD_HINT;
+    $("cmdh").textContent=denied?"Microphone access is blocked. Allow it for this site in your browser settings, then turn this off and on.":(set.ping?"Say “ping”, then a command.":"Say a command, like “point red”.")+" Starts with your first tap.";
+    $("cmdList").classList.toggle("noping",!set.ping);
+    $("pingRow").hidden=$("hearRow").hidden=!SR||!set.cmd;
     var sy=$("sync");sy.textContent=syncTxt;sy.classList.toggle("ok",syncTxt==="Synced");
     syncLang();
   }
@@ -1039,6 +1043,8 @@
       if(t==="voice"){toggleVoice();return;}
       if(t==="cmd"){set.cmd=!set.cmd;denied=false;if(set.cmd)listen();else hush();}
       if(t==="wake"){set.wake=!set.wake;if(set.wake)wake();else unwake();}
+      if(t==="ping"){set.ping=!set.ping;awakeUntil=0;}
+      if(t==="hear"){set.hear=!set.hear;if(!set.hear)$("hearDbg").hidden=true;}
       saveSet();syncSettings();
     });
   });
@@ -1065,18 +1071,24 @@
      "new game"). Phones only allow it to start from a tap, so any tap starts it.
      Say "ping", then one command within 5 seconds. */
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  /* Accepted words, with what speech engines commonly hear instead. */
   var W={
-    wake:/^(ping|pings|pinged|pink|bing|pin|king)$/,
-    red:/^(red|read|rad|redd)$/,
-    black:/^(black|blacks|block|blocks|back|blak|blac|plaque)$/,
-    point:/^(point|points|pointe|joint)$/,
+    wake:/^(ping|pings|pinged|pinging|pink|pinks|bing|pin|pins|king|being|thing|ding|ting|peng|pang|sing)$/,
+    red:/^(red|reds|read|rad|redd|rid|ret|rhett|wed)$/,
+    black:/^(black|blacks|block|blocks|back|blak|blac|plaque|plack|blank|flack)$/,
+    point:/^(point|points|pointe|pointed|joint|pint|paint|appoint)$/,
     serve:/^(serve|serves|served|serving|service|server|servers|surf|surfs|serf)$/,
-    undo:/^(undo|undue|undu|andu)$/, un:/^(un|on|and|an)$/, dO:/^(do|due|dew)$/,
-    nw:/^(new|knew|nu)$/, game:/^(game|games|gain)$/
+    undo:/^(undo|undue|undu|andu|undone)$/, un:/^(un|on|and|an)$/, dO:/^(do|due|dew)$/,
+    nw:/^(new|knew|nu)$/, game:/^(game|games|gain)$/,
+    /* Small words allowed inside a command without "ping": "point for red". */
+    fill:/^(to|for|the|a|uh|um|oh)$/
   };
-  var rec=null, recOn=false, armed=false, denied=false, awakeUntil=0, pend=null, used={}, prevTok="", lastAct=0, fails=[];
+  /* Words that end a command, so they count even before the engine has settled on them. */
+  var LAST=[W.red,W.black,W.undo,W.dO,W.game,W.serve];
+  var rec=null, recOn=false, armed=false, denied=false, started=false, needTap=false,
+      awakeUntil=0, done={}, lastAct=0, fails=[], beepAt=0, hearT=null;
   function wantListen(){
-    return !!SR&&set.cmd&&!denied&&armed&&document.visibilityState==="visible"&&
+    return !!SR&&set.cmd&&!denied&&!needTap&&armed&&document.visibilityState==="visible"&&
       (!S.over||Date.now()-Math.max(lastAct,winTime)<120000);
   }
   function micUi(){var m=$("mic");m.hidden=!(recOn&&wantListen());m.classList.toggle("awake",awakeUntil>Date.now());}
@@ -1084,10 +1096,16 @@
     if(!wantListen()||recOn)return;
     if(!rec){
       rec=new SR();rec.lang="en-US";rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
-      rec.onstart=function(){recOn=true;used={};micUi();};
+      rec.onstart=function(){recOn=true;started=true;done={};micUi();};
       rec.onend=function(){recOn=false;micUi();if(wantListen())setTimeout(listen,fails.length>4?3000:250);};
       rec.onerror=function(e){
-        if(e.error==="not-allowed"||e.error==="service-not-allowed"){denied=true;syncSettings();micUi();return;}
+        if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+          /* Before the first start this is the permission answer. Later it is the phone
+             refusing a restart that no tap started: wait for the next tap instead. */
+          if(started){needTap=true;if(both()&&!S.over)notice("Tap to turn the mic back on");}
+          else{denied=true;syncSettings();}
+          micUi();return;
+        }
         if(e.error!=="no-speech"&&e.error!=="aborted"){var t=Date.now();fails=fails.filter(function(x){return t-x<5000;});fails.push(t);}
       };
       rec.onresult=heard;
@@ -1095,35 +1113,58 @@
     try{rec.start();recOn=true;}catch(e){recOn=e&&e.name==="InvalidStateError";}
     micUi();
   }
-  function hush(){if(rec&&recOn){try{rec.abort();}catch(e){}}awakeUntil=0;pend=null;micUi();}
+  function hush(){if(rec&&recOn){try{rec.abort();}catch(e){}}awakeUntil=0;micUi();}
+  function showHeard(t,fin){
+    if(!set.hear)return;
+    var d=$("hearDbg");d.textContent=(fin?"":"… ")+t;d.hidden=false;
+    clearTimeout(hearT);hearT=setTimeout(function(){d.hidden=true;},4000);
+  }
+  /* Each result is read again in full every time it changes, from just after the last
+     command it gave, so words the engine rewrites (pink -> ping) are picked up. The last
+     word of a result that is still changing only counts if it finishes a command. */
   function heard(e){
     for(var i=e.resultIndex;i<e.results.length;i++){
-      var r=e.results[i], toks=String(r[0]&&r[0].transcript||"").toLowerCase().split(/[^a-z]+/).filter(Boolean);
-      /* Interim results: skip the last word, it may still change. */
-      var n=r.isFinal?toks.length:Math.max(0,toks.length-1), from=used[i]||0;
-      if(n<=from)continue;
-      used[i]=n;
-      if(Date.now()<speakingUntil)continue;
-      for(var j=from;j<n;j++)token(toks[j]);
+      var r=e.results[i], txt=String(r[0]&&r[0].transcript||"");
+      var toks=txt.toLowerCase().replace(/[’']/g,"").split(/[^a-z]+/).filter(Boolean);
+      showHeard(txt,r.isFinal);
+      if(Date.now()<speakingUntil){done[i]=toks.length;continue;}
+      var from=Math.min(done[i]||0,toks.length);
+      var end=parse(toks,from,r.isFinal);
+      if(end>from)done[i]=end;
     }
   }
-  function token(w){
-    var now=Date.now(), last=prevTok;
-    prevTok=w;
-    if(W.wake.test(w)){awakeUntil=now+5000;pend={};lastAct=now;beep();micUi();return;}
-    if(!pend||now>awakeUntil)return;
-    var p=pend;
-    if(W.red.test(w))p.c=0;
-    else if(W.black.test(w))p.c=1;
-    else if(W.point.test(w))p.a="point";
-    else if(W.serve.test(w))p.a="serve";
-    else if(W.undo.test(w)||(W.dO.test(w)&&W.un.test(last)))p.a="undo";
-    else if(W.nw.test(w))p.n=true;
-    else if(W.game.test(w)&&p.n)p.a="new";
-    if(p.a==="undo"||p.a==="new"||(p.a&&p.c!=null))run(p);
+  /* Finds one command in toks[from..]; runs it and returns the index after it, else from. */
+  function parse(toks,from,fin){
+    var now=Date.now(), p=set.ping?(awakeUntil>now?{}:null):{}, gap=0;
+    for(var j=from;j<toks.length;j++){
+      var w=toks[j], tail=!fin&&j===toks.length-1;
+      if(tail&&!LAST.some(function(re){return re.test(w);}))break;
+      if(W.wake.test(w)){
+        p={};gap=0;
+        if(set.ping){awakeUntil=now+5000;lastAct=now;if(now-beepAt>1500){beepAt=now;beep();}micUi();}
+        continue;
+      }
+      if(!p)continue;
+      var hit=true;
+      if(W.red.test(w))p.c=0;
+      else if(W.black.test(w))p.c=1;
+      else if(W.point.test(w))p.a="point";
+      else if(W.serve.test(w))p.a="serve";
+      else if(W.undo.test(w)||(W.dO.test(w)&&j>0&&W.un.test(toks[j-1])))p.a="undo";
+      else if(W.nw.test(w))p.n=true;
+      else if(W.game.test(w)&&p.n)p.a="new";
+      else hit=false;
+      if(p.a==="undo"||p.a==="new"||(p.a&&p.c!=null)){run(p);return j+1;}
+      /* Without "ping", a command's words must come together (small words allowed). */
+      if(!set.ping){
+        if(hit||(W.fill.test(w)&&(p.c!=null||p.a||p.n)))gap=0;
+        else if(++gap>0){p={};gap=0;}
+      }
+    }
+    return from;
   }
   function run(p){
-    awakeUntil=0;pend=null;lastAct=Date.now();micUi();
+    awakeUntil=0;lastAct=Date.now();micUi();
     if(p.a==="undo"){if(!hist.length){notice("Nothing to undo");return;}notice("Heard: undo");undo();return;}
     if(p.a==="new"){
       if(!both()){notice("Choose two players first");return;}
@@ -1133,7 +1174,7 @@
     }
     var cn=p.c===0?"red":"black";
     if(p.a==="point"){
-      if(S.over){notice("Game over. Say “ping, new game”");return;}
+      if(S.over){notice(set.ping?"Game over. Say “ping, new game”":"Game over. Say “new game”");return;}
       if(!both()){notice("Choose two players first");return;}
       notice("Heard: point "+cn);point(p.c);return;
     }
@@ -1159,10 +1200,10 @@
     }catch(e){}
   }
   /* Capture phase, so taps on any control still count. */
-  document.addEventListener("click",function(){armed=true;lastAct=Date.now();audioUnlock();listen();},true);
+  document.addEventListener("click",function(){armed=true;needTap=false;lastAct=Date.now();audioUnlock();listen();},true);
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")listen();else hush();});
   setInterval(function(){
-    if(awakeUntil&&Date.now()>awakeUntil){awakeUntil=0;pend=null;notice("Didn’t catch that");}
+    if(awakeUntil&&Date.now()>awakeUntil){awakeUntil=0;notice("Didn’t catch that");}
     if(recOn&&!wantListen())hush();
     micUi();
   },1000);
