@@ -345,6 +345,15 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .gl .s>span:first-child{text-align:right}
 .gl .s b{font:800 20px var(--fd);min-width:58px;text-align:center;font-variant-numeric:tabular-nums}
 .gl .lo{color:var(--muted);font-weight:500}
+.gm+.gl,.gl+.gm,.gm+.gm{border-top:1px solid var(--line)}
+.gm .gl{padding-bottom:4px}
+.mg{display:flex;align-items:center;gap:10px;padding:0 14px 12px;font:600 13px var(--ft);color:var(--muted)}
+.mg .mk{width:62px;flex:none;font:700 11px var(--fd);letter-spacing:.08em;text-transform:uppercase;line-height:1.15}
+.mg .ms{flex:1;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.mg .ms>span{font:700 14px var(--fd);font-variant-numeric:tabular-nums;padding:3px 8px;border-radius:6px;background:var(--surf2)}
+.mg .ms b{color:var(--ink)}
+.mg .ms i{font-style:normal}
+.mg .mk i{display:block;font-style:normal;color:var(--goldt)}
 
 /* Players */
 .pmr{display:flex;align-items:center;gap:12px;padding:10px 14px}

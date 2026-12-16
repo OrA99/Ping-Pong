@@ -24,7 +24,11 @@
   function saveSet(){lset("ppset",JSON.stringify(set));}
 
   /* Current game (S) and match (M). Neither is saved: only finished games are. */
-  var S={a:0,b:0,first:0,over:false}, M={w:[0,0],done:false}, hist=[];
+  var S={a:0,b:0,first:0,over:false}, M=newM(), hist=[];
+  /* A match has an id; games of best of 3/5 carry it in their own id ("<uid>-m<match id>-<3|5>"),
+     so History can group them without a database change. */
+  function newM(){return {w:[0,0],done:false,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)};}
+  function mOf(g){var m=/-m([a-z0-9]+)-([35])$/.exec(g.id||"");return m?{id:m[1],bo:+m[2]}:null;}
 
   /* ---------- Data: players and finished games ----------
      Stored in the Supabase database (tables players and games, rows tagged with
@@ -73,7 +77,7 @@
     rename:function(id,name){act({k:"ren",id:id,name:name});},
     remove:function(id){act({k:"delP",id:id});},
     win:function(id,d){act({k:"win",id:id,d:d});},
-    addGame:function(g){g.id=uid();act({k:"addG",g:{id:g.id,p1:g.p1,p2:g.p2,n1:g.n1,n2:g.n2,a:g.a,b:g.b,t:g.t}});return g.id;},
+    addGame:function(g,tag){g.id=uid()+(tag||"");act({k:"addG",g:{id:g.id,p1:g.p1,p2:g.p2,n1:g.n1,n2:g.n2,a:g.a,b:g.b,t:g.t}});return g.id;},
     delGame:function(id){act({k:"delG",id:id});},
     resetWins:function(){act({k:"reset"});},
     clearGames:function(){act({k:"clear"});}
@@ -303,7 +307,7 @@
     if(!(g.S.a+g.S.b>0||g.M.w[0]+g.M.w[1]>0))return false;
     if(g.sel[0]!==sel[0]||g.sel[1]!==sel[1])return false;
     S={a:+g.S.a||0,b:+g.S.b||0,first:g.S.first?1:0,over:!!g.S.over,gid:g.S.gid,wid:g.S.wid};
-    M={w:[+g.M.w[0]||0,+g.M.w[1]||0],done:!!g.M.done};
+    M={w:[+g.M.w[0]||0,+g.M.w[1]||0],done:!!g.M.done,id:/^[a-z0-9]+$/.test(g.M.id||"")?g.M.id:newM().id};
     hist=Array.isArray(g.hist)?g.hist.filter(function(x){return typeof x==="string";}):[];
     if(g.pts===11||g.pts===21)set.pts=g.pts;
     if([1,2,5].indexOf(g.every)>-1)set.every=g.every;
@@ -540,7 +544,7 @@
       M.w[w]++;
       if(set.bo===1||M.w[w]>=need())M.done=true;
       flashId=wid;S.wid=wid;
-      S.gid=api.addGame({p1:sel[0],p2:sel[1],n1:nm[0],n2:nm[1],a:S.a,b:S.b,t:Date.now()});
+      S.gid=api.addGame({p1:sel[0],p2:sel[1],n1:nm[0],n2:nm[1],a:S.a,b:S.b,t:Date.now()},set.bo>1?"-m"+M.id+"-"+set.bo:"");
       api.win(wid,1);
       clearTimeout(overT);
       overT=setTimeout(function(){if(S.over)openOver(true);},650);
@@ -567,7 +571,7 @@
   }
   /* After a game: the next game of the match, or a new match (rematch). */
   function primary(){
-    if(M.done)M={w:[0,0],done:false};
+    if(M.done)M=newM();
     newGame();
   }
   function pickServer(i){
@@ -837,7 +841,7 @@
     if(coin)f=Math.random()<0.5?0:1;
     sel=[su.sel[0],su.sel[1]];saveSel();
     set.bo=su.bo;set.pts=su.pts;set.every=su.every;saveSet();
-    M={w:[0,0],done:false};
+    M=newM();
     closeSetup();
     newGame(f,true);
     var n=names()[f];
@@ -918,6 +922,28 @@
     r.appendChild(s);
     return r;
   }
+  /* One match in History: match score, then each game in order. gs is oldest first. */
+  function matchRow(m,gs){
+    var w=[0,0];gs.forEach(function(g){w[g.a>g.b?0:1]++;});
+    var need=(m.bo+1)/2, done=w[0]>=need||w[1]>=need, mw=w[0]>w[1]?0:1, g0=gs[gs.length-1];
+    var live=!done&&m.id===M.id&&!M.done;
+    var box=el("div","gm"), r=el("div","gl"), s=el("span","s");
+    r.appendChild(el("span","d",timeLabel(g0.t)));
+    s.appendChild(el("span",done&&mw!==0?"lo":null,gname(g0,0)));
+    s.appendChild(el("b",null,w[0]+" – "+w[1]));
+    s.appendChild(el("span",done&&mw!==1?"lo":null,gname(g0,1)));
+    r.appendChild(s);box.appendChild(r);
+    var sub=el("div","mg");
+    var mk=el("span","mk","Best of "+m.bo);if(!done)mk.appendChild(el("i",null,live?"Playing":"Not finished"));sub.appendChild(mk);
+    var ul=el("span","ms");
+    gs.forEach(function(g,i){
+      var c=el("span",null);c.setAttribute("aria-label","Game "+(i+1)+": "+g.a+" to "+g.b);
+      c.appendChild(el(g.a>g.b?"b":"i",null,String(g.a)));c.appendChild(document.createTextNode("–"));c.appendChild(el(g.b>g.a?"b":"i",null,String(g.b)));
+      ul.appendChild(c);
+    });
+    sub.appendChild(ul);box.appendChild(sub);
+    return box;
+  }
   function renderVs(body){
     var ps=pl(true);
     if(ps.length<2){body.appendChild(emptyCard(ps.length?"Add a second player to compare.":dbState==="ready"?"No players yet.":dbMsg()+"."));return;}
@@ -947,11 +973,18 @@
   }
   function renderHist(body){
     if(!DB.games.length){body.appendChild(emptyCard("Finished games appear here."));return;}
-    var day=null, card=null;
+    /* Games of one best-of-3/5 match (same match id and players, next to each other) form one entry. */
+    var items=[], last=null;
     DB.games.slice(0,150).forEach(function(g){
-      var d=dayLabel(g.t);
+      var m=mOf(g);
+      if(m&&last&&last.m&&last.m.id===m.id&&last.gs[0].p1===g.p1&&last.gs[0].p2===g.p2)last.gs.push(g);
+      else{last={m:m,gs:[g]};items.push(last);}
+    });
+    var day=null, card=null;
+    items.forEach(function(it){
+      var g=it.gs[0], d=dayLabel(g.t);
       if(d!==day){day=d;body.appendChild(el("div","dayh",d));card=el("div","card");body.appendChild(card);}
-      card.appendChild(gameRow(g,timeLabel(g.t)));
+      card.appendChild(it.m?matchRow(it.m,it.gs.slice().reverse()):gameRow(g,timeLabel(g.t)));
     });
     if(DB.games.length>150)body.appendChild(el("div","cap","Showing the latest 150 of "+DB.games.length+" games."));
   }
