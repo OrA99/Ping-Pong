@@ -1,7 +1,10 @@
 {
   "name": "What’s the Score?",
   "short_name": "What’s the Score?",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
+  "description": "Scoreboard with flip tiles, voice commands and shared player stats.",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",

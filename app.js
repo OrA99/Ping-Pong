@@ -1256,6 +1256,11 @@
     document.addEventListener("keydown",function k(e){if(!done){out();}document.removeEventListener("keydown",k);});
   })();
 
+  /* ---------- Offline copy of the app (sw.js) ---------- */
+  if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
+    addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});
+  }
+
   /* ---------- Start ---------- */
   savedSel=lj("ppsel",null);
   if(Array.isArray(savedSel))sel=[savedSel[0]||null,savedSel[1]||null];

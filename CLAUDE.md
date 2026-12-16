@@ -39,5 +39,7 @@ Scoreboard for iPhone in three files: `index.html` (markup and the database conf
 - Tap feedback on a side is a white overlay (`.half::before`), not a filter, and the half has no `overflow:hidden`: both made Safari flicker the flipping tiles. Tiles get `translateZ(0)` for a stable layer.
 - Tested with Playwright against the real project using throwaway `__test_…` clubs (cleaned up after): New match and picker, best-of-3 match, undo across a match end, rematch, winner screen (long names, landscape), stats tabs, settings, theme, voice commands with a fake SpeechRecognition, resume after reload, confetti, tap-target/contrast/focus audit in both themes, portrait, landscape and a 375×667 phone. Realtime can't be checked from the sandbox (no WebSockets through its proxy).
 
+- Offline copy (`sw.js`, service worker, registered from app.js on load): page, app.js, app.css and manifest are network first (a new deploy shows on the next open; the saved copy is used offline or when the network takes over 1.5s); fonts, icons and the pinned supabase-js are saved copy first. Supabase calls are never touched (the data layer handles offline itself). Bump `VERSION` in `sw.js` when a font, an icon or the supabase-js version changes, and keep its file lists in step with the files. The manifest has id, scope and description so Android offers to install it.
+
 ## Possible next steps
 - Per-match history (group games of one match).
