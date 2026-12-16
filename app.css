@@ -372,6 +372,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .cmds span{font:600 13px var(--ft);padding:6px 10px;border-radius:999px;background:var(--surf2)}
 .cmds em{font-style:normal;color:var(--goldt)}
 .cmds.noping em{display:none}
+.cmds.noone .one{display:none}
 /* Live words from the mic ("Show what the mic hears"), above the bar */
 .hear{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);max-width:calc(100% - 28px);padding:6px 12px;border-radius:10px;background:rgba(0,0,0,.72);color:#fff;font:600 14px var(--ft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 @media (orientation:landscape) and (max-height:620px){.hear{bottom:auto;top:50%;left:auto;right:calc(100% + 8px);transform:translateY(-50%);max-width:300px}}

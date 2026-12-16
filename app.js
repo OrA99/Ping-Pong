@@ -8,7 +8,7 @@
   function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
 
   /* ---------- Per-phone settings (ppset) ---------- */
-  var set={pts:11,every:5,wake:true,cmd:true,ping:true,hear:false,bo:1,theme:"system"};
+  var set={pts:11,every:5,wake:true,cmd:true,ping:true,one:true,hear:false,bo:1,theme:"system"};
   var ss=lj("ppset",null);
   if(ss){
     if(ss.pts===21)set.pts=21;
@@ -17,6 +17,7 @@
     if(ss.cmd===false)set.cmd=false;
     if(ss.ping===false)set.ping=false;
     if(ss.hear===true)set.hear=true;
+    if(ss.one===false)set.one=false;
     if(ss.bo===3||ss.bo===5)set.bo=ss.bo;
     if(ss.theme==="dark"||ss.theme==="light")set.theme=ss.theme;
   }
@@ -1020,11 +1021,12 @@
       });
     });
     $("lockn").hidden=!lk;
-    var tv={voice:voiceOn,cmd:set.cmd,wake:set.wake,ping:set.ping,hear:set.hear};
+    var tv={voice:voiceOn,cmd:set.cmd,wake:set.wake,ping:set.ping,one:set.one,hear:set.hear};
     document.querySelectorAll("button.tg[data-t]").forEach(function(b){var on=!!tv[b.getAttribute("data-t")];b.classList.toggle("on",on);b.setAttribute("aria-checked",String(on));});
     $("cmdh").textContent=denied?"Microphone access is blocked. Allow it for this site in your browser settings, then turn this off and on.":(set.ping?"Say “ping”, then a command.":"Say a command, like “point red”.")+" Starts with your first tap.";
     $("cmdList").classList.toggle("noping",!set.ping);
-    $("pingRow").hidden=$("hearRow").hidden=!SR||!set.cmd;
+    $("cmdList").classList.toggle("noone",!set.one);
+    $("pingRow").hidden=$("oneRow").hidden=$("hearRow").hidden=!SR||!set.cmd;
     var sy=$("sync");sy.textContent=syncTxt;sy.classList.toggle("ok",syncTxt==="Synced");
     syncLang();
   }
@@ -1044,6 +1046,7 @@
       if(t==="cmd"){set.cmd=!set.cmd;denied=false;if(set.cmd)listen();else hush();}
       if(t==="wake"){set.wake=!set.wake;if(set.wake)wake();else unwake();}
       if(t==="ping"){set.ping=!set.ping;awakeUntil=0;}
+      if(t==="one")set.one=!set.one;
       if(t==="hear"){set.hear=!set.hear;if(!set.hear)$("hearDbg").hidden=true;}
       saveSet();syncSettings();
     });
@@ -1081,7 +1084,9 @@
     undo:/^(undo|undue|undu|andu|undone)$/, un:/^(un|on|and|an)$/, dO:/^(do|due|dew)$/,
     nw:/^(new|knew|nu)$/, game:/^(game|games|gain)$/,
     /* Small words allowed inside a command without "ping": "point for red". */
-    fill:/^(to|for|the|a|uh|um|oh)$/
+    fill:/^(to|for|the|a|uh|um|oh)$/,
+    /* One-word points without "ping": only clear forms, not words common in talk (read, back). */
+    red1:/^(red|reds|redd)$/, black1:/^(black|blacks|blak|blac|block)$/
   };
   /* Words that end a command, so they count even before the engine has settled on them. */
   var LAST=[W.red,W.black,W.undo,W.dO,W.game,W.serve];
@@ -1129,18 +1134,23 @@
       showHeard(txt,r.isFinal);
       if(Date.now()<speakingUntil){done[i]=toks.length;continue;}
       var from=Math.min(done[i]||0,toks.length);
-      var end=parse(toks,from,r.isFinal);
-      if(end>from)done[i]=end;
+      /* Several commands in one breath ("red ... red") each count. */
+      for(var end=parse(toks,from,r.isFinal);end>from;end=parse(toks,from,r.isFinal)){from=end;done[i]=end;}
     }
   }
+  /* Without "ping", a bare color only counts said on its own, not inside a sentence
+     ("the red ball was out"): the words around it must be commands or nothing. */
+  function cmdWord(w){return w==null||[W.wake,W.red,W.black,W.point,W.serve,W.undo,W.nw,W.game].some(function(re){return re.test(w);});}
+  function alone(toks,j){return cmdWord(toks[j-1])&&cmdWord(toks[j+1]);}
   /* Finds one command in toks[from..]; runs it and returns the index after it, else from. */
   function parse(toks,from,fin){
-    var now=Date.now(), p=set.ping?(awakeUntil>now?{}:null):{}, gap=0;
+    var now=Date.now(), woke=awakeUntil>now, p=set.ping?(woke?{}:null):{}, gap=0;
+    var zero=!S.over&&S.a+S.b===0;
     for(var j=from;j<toks.length;j++){
       var w=toks[j], tail=!fin&&j===toks.length-1;
       if(tail&&!LAST.some(function(re){return re.test(w);}))break;
       if(W.wake.test(w)){
-        p={};gap=0;
+        p={};gap=0;woke=true;
         if(set.ping){awakeUntil=now+5000;lastAct=now;if(now-beepAt>1500){beepAt=now;beep();}micUi();}
         continue;
       }
@@ -1155,6 +1165,15 @@
       else if(W.game.test(w)&&p.n)p.a="new";
       else hit=false;
       if(p.a==="undo"||p.a==="new"||(p.a&&p.c!=null)){run(p);return j+1;}
+      /* One-word points: "red" or "black" alone scores. If "serves" or "point" follows,
+         let that word finish the command; at 0-0 wait while the phrase is still coming,
+         since "red serves" picks the server there. */
+      if(set.one&&p.c!=null&&!p.a&&!p.n&&(set.ping?woke:(p.c?W.black1:W.red1).test(w)&&alone(toks,j))){
+        var nx=toks[j+1];
+        if(nx!=null){if(!(W.serve.test(nx)||W.point.test(nx))){p.a="point";run(p);return j+1;}}
+        else if(fin||!zero){p.a="point";run(p);return j+1;}
+        else break;
+      }
       /* Without "ping", a command's words must come together (small words allowed). */
       if(!set.ping){
         if(hit||(W.fill.test(w)&&(p.c!=null||p.a||p.n)))gap=0;
