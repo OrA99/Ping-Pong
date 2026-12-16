@@ -1258,6 +1258,23 @@
       o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+0.2);
     }catch(e){}
   }
+  /* A ping pong ball hitting the table: a short bright knock (noise through a band-pass, plus a fast
+     falling tone). Made in WebAudio, no sound file. Plays only if the phone lets audio run. */
+  function pock(pitch){
+    if(!actx||actx.state!=="running")return;
+    try{
+      var t=actx.currentTime, sr=actx.sampleRate, len=Math.floor(sr*0.05), buf=actx.createBuffer(1,len,sr), d=buf.getChannelData(0);
+      for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,6);
+      var n=actx.createBufferSource();n.buffer=buf;
+      var bp=actx.createBiquadFilter();bp.type="bandpass";bp.frequency.value=3200*pitch;bp.Q.value=1.6;
+      var ng=actx.createGain();ng.gain.value=0.55;
+      n.connect(bp);bp.connect(ng);ng.connect(actx.destination);n.start(t);
+      var o=actx.createOscillator(),g=actx.createGain();
+      o.type="sine";o.frequency.setValueAtTime(1650*pitch,t);o.frequency.exponentialRampToValueAtTime(1100*pitch,t+0.06);
+      g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.32,t+0.002);g.gain.exponentialRampToValueAtTime(0.0001,t+0.07);
+      o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+0.08);
+    }catch(e){}
+  }
   /* Capture phase, so taps on any control still count. */
   document.addEventListener("click",function(){armed=true;needTap=false;lastAct=Date.now();audioUnlock();listen();},true);
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")listen();else hush();});
@@ -1276,7 +1293,7 @@
     var sp=$("splash");
     if(!sp)return;
     var done=false, timers=[];
-    function hit(id){var n=$(id);flipTo(n,1);n.classList.remove("hit");void n.offsetWidth;n.classList.add("hit");}
+    function hit(id,pitch){pock(pitch);var n=$(id);flipTo(n,1);n.classList.remove("hit");void n.offsetWidth;n.classList.add("hit");}
     function finish(){if(sp.parentNode)sp.parentNode.removeChild(sp);}
     function out(){
       if(done)return;done=true;
@@ -1286,9 +1303,10 @@
     }
     if(calm){flipTo($("sp1"),1);flipTo($("sp2"),1);timers.push(setTimeout(out,900));}
     else{
+      audioUnlock();
       var ball=sp.querySelector(".spy"), an=ball.getAnimations?ball.getAnimations()[0]:null;
       var now=an&&an.currentTime!=null?an.currentTime:performance.now();
-      [[725,function(){hit("sp1");}],[1110,function(){hit("sp2");}],[1850,out]].forEach(function(x){
+      [[725,function(){hit("sp1",1);}],[1110,function(){hit("sp2",0.92);}],[1850,out]].forEach(function(x){
         timers.push(setTimeout(x[1],Math.max(0,x[0]-now)));
       });
     }
