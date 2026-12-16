@@ -42,6 +42,9 @@ html{background:var(--blk)}
 html[data-edge=bg]{background:var(--bg)}
 html[data-edge=red]{background:var(--red)}
 html[data-edge=surf]{background:var(--surf)}
+/* Home Screen app with a too-short page height (see index.html): full-screen layers use the screen height. */
+html.fullh,html.fullh body{height:var(--app-h)}
+html.fullh .court,html.fullh .scrim,html.fullh .screen,html.fullh .panel,html.fullh #splash,html.fullh #confetti{bottom:auto;height:var(--app-h)}
 body{background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;text-align:inherit}
 button:disabled{cursor:default}

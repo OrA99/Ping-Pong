@@ -12,6 +12,19 @@
 <script>
 /* Apply the saved theme before first paint. */
 try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}
+/* Home Screen app on iPhone: iOS can report a page height shorter than the screen (by the status
+   bar height), leaving a black strip at the bottom. Then the full-screen layers take the screen height. */
+(function(){
+  var r=document.documentElement;
+  function fit(){
+    var sa=navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+    var land=innerWidth>innerHeight, h=land?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height), gap=h-innerHeight;
+    var on=sa&&gap>1&&gap<120;
+    r.classList.toggle("fullh",on);
+    if(on)r.style.setProperty("--app-h",h+"px");
+  }
+  fit();addEventListener("resize",fit);addEventListener("orientationchange",function(){setTimeout(fit,300);});
+})();
 </script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
