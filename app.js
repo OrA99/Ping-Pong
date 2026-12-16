@@ -859,17 +859,7 @@
   /* ---------- Stats: ranking, versus, history, players ---------- */
   var tab="rank", vsSel=[null,null], pnote="", pnoteT=null;
   function openStats(t){if(t)tab=t;renderStats();show("stats","[data-close]");$("stats").scrollTop=0;}
-  /* Temporary: what this phone reports about the screen, to fix the bottom strip on iPhone. */
-  function scrDbg(){
-    var d=document.createElement("div"), r=document.documentElement, o={};
-    d.style.cssText="position:fixed;left:0;top:0;width:1px;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)";
-    document.body.appendChild(d);var cs=getComputedStyle(d);o.top=parseFloat(cs.paddingTop);o.bot=parseFloat(cs.paddingBottom);
-    ["100vh","100lvh","100svh","100dvh"].forEach(function(u){d.style.height=u;d.style.padding="0";o[u]=Math.round(d.getBoundingClientRect().height);});
-    d.remove();
-    var vv=window.visualViewport;
-    $("scrDbg").textContent="Screen check: screen "+screen.width+"×"+screen.height+" · window "+innerWidth+"×"+innerHeight+(vv?" · visual "+Math.round(vv.height):"")+" · doc "+r.clientHeight+" · vh "+o["100vh"]+" lvh "+o["100lvh"]+" svh "+o["100svh"]+" dvh "+o["100dvh"]+" · safe "+o.top+"/"+o.bot+" · app "+(navigator.standalone?"yes":"no")+" · fix "+(r.classList.contains("fullh")?"on":"off")+" · v3";
-  }
-  function openSettings(){syncSettings();scrDbg();show("settings","[data-close]");$("settings").scrollTop=0;}
+  function openSettings(){syncSettings();show("settings","[data-close]");$("settings").scrollTop=0;}
   document.querySelectorAll("[data-tab]").forEach(function(b){
     b.addEventListener("click",function(){tab=b.getAttribute("data-tab");renderStats();$("stats").scrollTop=0;});
   });

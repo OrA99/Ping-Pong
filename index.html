@@ -21,6 +21,11 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
     var land=innerWidth>innerHeight, h=land?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height), gap=h-innerHeight;
     var on=sa&&gap>1&&gap<120;
     r.classList.toggle("fullh",on);
+    /* Screen corner radius (points) so the gold frame on the court follows the rounded screen. */
+    var H=Math.max(screen.width,screen.height), R={812:39,844:47,852:55,874:62,896:41,926:53,932:55,956:62,440:0}[H];
+    if(R==null)R=H>=800?47:0;
+    r.classList.toggle("app",sa&&R>0);
+    if(sa)r.style.setProperty("--scr-r",R+"px");
     if(on)r.style.setProperty("--app-h",h+"px");
   }
   fit();addEventListener("resize",fit);addEventListener("orientationchange",function(){setTimeout(fit,300);});
@@ -187,7 +192,6 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
       </div>
     </div>
     <p class="foot2">Players, wins and history are shared by everyone using this app. Theme, voice and game settings are saved on this phone.</p>
-    <p class="foot2" id="scrDbg"></p>
   </div>
 </div>
 

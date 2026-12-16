@@ -67,6 +67,18 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .half::before{content:"";position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .25s;pointer-events:none}
 .half:active::before{opacity:.07;transition:none}
 .half.gp,.half.win,#s2.gp,#s2.win{box-shadow:inset 0 0 0 5px var(--gold)}
+/* Home Screen app: the frame is drawn by ::after with the outer corners rounded like the screen,
+   since the screen's rounded corners hide the corners of a square frame. */
+html.app .half::after{content:"";position:absolute;inset:0;border:5px solid var(--gold);opacity:0;transition:opacity .3s;pointer-events:none;border-radius:0}
+html.app .half.gp::after,html.app .half.win::after{opacity:1}
+html.app .half.gp,html.app .half.win{box-shadow:none}
+html.app #s2.gp,html.app #s2.win{box-shadow:inset 0 1px 0 var(--blkedge)}
+html.app #s1::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
+html.app #s2::after{border-radius:0 0 var(--scr-r) var(--scr-r)}
+@media (orientation:landscape) and (max-height:620px){
+  html.app #s1::after{border-radius:var(--scr-r) 0 0 var(--scr-r)}
+  html.app #s2::after{border-radius:0 var(--scr-r) var(--scr-r) 0}
+}
 .top{display:flex;align-items:center;gap:10px;min-height:34px;pointer-events:none}
 .nm{min-width:0;font:700 34px/1 var(--fd);letter-spacing:.01em;display:flex}
 .nt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
