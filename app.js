@@ -595,6 +595,13 @@
     for(var i=0;i<LAYERS.length;i++)if(!$(LAYERS[i]).hidden){top=LAYERS[i];break;}
     $("court").inert=!!top;
     LAYERS.forEach(function(id){$(id).inert=!!top&&id!==top;});
+    edge(top);
+  }
+  /* iPhone Safari shows the page's root background below the page (behind the toolbar and home bar):
+     match it to whatever touches the bottom edge, so the app looks full screen. */
+  function edge(top){
+    var e=!top?"blk":top==="over"?($("over").classList.contains("wk")?"blk":"red"):top==="menu"?"surf":"bg";
+    document.documentElement.setAttribute("data-edge",e);
   }
   /* Each layer remembers what had focus before it opened and gives it back. */
   function show(id,focusSel){
@@ -668,7 +675,7 @@
   window.addEventListener("resize",fitWin);
   function openOver(party){
     if(!$("menu").hidden||!$("setup").hidden||!$("picker").hidden||!$("stats").hidden||!$("settings").hidden)return;
-    show("over","#ovNext");fillOver();
+    show("over","#ovNext");fillOver();edge("over");
     if(party)confetti(set.bo>1&&M.done);
   }
   function closeOver(){hide("over");stopConfetti();}

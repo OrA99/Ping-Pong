@@ -37,6 +37,11 @@
 
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
+/* The color iPhone Safari shows below the page (see edge() in app.js). */
+html{background:var(--blk)}
+html[data-edge=bg]{background:var(--bg)}
+html[data-edge=red]{background:var(--red)}
+html[data-edge=surf]{background:var(--surf)}
 body{background:var(--bg);color:var(--ink);overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;text-align:inherit}
 button:disabled{cursor:default}
