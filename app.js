@@ -8,7 +8,7 @@
   function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
 
   /* ---------- Per-phone settings (ppset) ---------- */
-  var set={pts:11,every:5,wake:true,cmd:true,ping:true,one:true,hear:false,bo:1,theme:"system",eng:"web"};
+  var set={pts:11,every:5,wake:true,cmd:true,ping:true,one:true,hear:false,bo:1,theme:"system",eng:"web",flip:false};
   var ss=lj("ppset",null);
   if(ss){
     if(ss.pts===21)set.pts=21;
@@ -21,6 +21,7 @@
     if(ss.bo===3||ss.bo===5)set.bo=ss.bo;
     if(ss.theme==="dark"||ss.theme==="light")set.theme=ss.theme;
     if(ss.eng==="vosk")set.eng="vosk";
+    if(ss.flip===true)set.flip=true;
   }
   function saveSet(){lset("ppset",JSON.stringify(set));}
 
@@ -736,6 +737,11 @@
   $("mNew").addEventListener("click",function(){closeMenu();openSetup();});
   $("mStats").addEventListener("click",function(){closeMenu();openStats();});
   $("mSettings").addEventListener("click",function(){closeMenu();openSettings();});
+  /* Switch sides: shows the second player on top (or left), to match where the players stand.
+     Only the view changes; the players, scores and colors stay with them. */
+  function applyFlip(){document.documentElement.classList.toggle("swap",set.flip);}
+  applyFlip();
+  $("mFlip").addEventListener("click",function(){set.flip=!set.flip;saveSet();applyFlip();closeMenu();notice("Sides switched");});
   $("mVoice").addEventListener("click",toggleVoice);
   if(!window.speechSynthesis){$("mVoice").hidden=true;$("umpRow").hidden=true;$("langRow").hidden=true;}
 
@@ -1232,7 +1238,7 @@
   document.addEventListener("pointerdown",function(){if(!wl)wake();},{passive:true});
 
   /* ---------- Voice commands ----------
-     The mic listens while a game is on (and for 2 minutes after a win, for "undo" or
+     The mic listens while a game is on (and for 2 minutes after a win, for
      "new game"). Phones only allow it to start from a tap, so any tap starts it.
      Say "ping", then one command within 5 seconds. */
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -1243,7 +1249,6 @@
     black:/^(black|blacks|block|blocks|back|blak|blac|plaque|plack|blank|flack)$/,
     point:/^(point|points|pointe|pointed|joint|pint|paint|appoint)$/,
     serve:/^(serve|serves|served|serving|service|server|servers|surf|surfs|serf)$/,
-    undo:/^(undo|undue|undu|andu|undone)$/, un:/^(un|on|and|an)$/, dO:/^(do|due|dew)$/,
     nw:/^(new|knew|nu)$/, game:/^(game|games|gain)$/,
     /* Small words allowed inside a command without "ping": "point for red". */
     fill:/^(to|for|the|a|uh|um|oh)$/,
@@ -1267,7 +1272,7 @@
     return -1;
   }
   /* Words that end a command, so they count even before the engine has settled on them. */
-  var LAST=[W.red,W.black,W.undo,W.dO,W.game,W.serve];
+  var LAST=[W.red,W.black,W.game,W.serve];
   var rec=null, recOn=false, armed=false, denied=false, started=false, needTap=false,
       awakeUntil=0, done={}, lastAct=0, fails=[], beepAt=0, hearT=null;
   /* Second engine, for testing against the phone's own: Vosk (offline speech model in WebAssembly,
@@ -1278,12 +1283,12 @@
   function canCmd(){return !!SR||VS;}
   var vk={st:"",cl:null,rg:null,ms:null,src:null,pr:null,on:false,n:0,err:""};
   /* Command words, then everyday words that sound like them or are said at the table: with only the
-     commands to pick from, Vosk forced talk onto them ("ready" -> "red", "I do..." -> "undo").
+     commands to pick from, Vosk forced talk onto them ("ready" -> "red").
      Only command words heard with confidence >= VCONF count ("ping" at any confidence: on its own
      it only wakes the mic); every other word becomes "~". No ping-like extras (pink, thing): they took
      "ping" away. */
-  var VCMD=["ping","point","serve","serves","undo","new","game","red","black","blue","green","purple","orange","aqua","for","the","to"];
-  var VWORDS=VCMD.concat(["[unk]","ready","bread","head","said","bed","back","blank","do","you","no","know","and","under","into",
+  var VCMD=["ping","point","serve","serves","new","game","red","black","blue","green","purple","orange","aqua","for","the","to"];
+  var VWORDS=VCMD.concat(["[unk]","undo","ready","bread","head","said","bed","back","blank","do","you","no","know","and","under","into",
     "same","name","came","paint","joint","nerve","server","service","a","i","it","is","that","what",
     "was","yes","nice","shot","out","ball","net","one","two","good","go","on","come","let","score","table","great","in","of","my","your","again"]);
   var VCONF=0.75;
@@ -1404,7 +1409,7 @@
   }
   /* Without "ping", a bare color only counts said on its own, not inside a sentence
      ("the red ball was out"): the words around it must be commands or nothing. */
-  function cmdWord(w){return w==null||colorOf(w)>=0||[W.wake,W.point,W.serve,W.undo,W.nw,W.game].some(function(re){return re.test(w);});}
+  function cmdWord(w){return w==null||colorOf(w)>=0||[W.wake,W.point,W.serve,W.nw,W.game].some(function(re){return re.test(w);});}
   function alone(toks,j){return cmdWord(toks[j-1])&&cmdWord(toks[j+1]);}
   /* Finds one command in toks[from..]; runs it and returns the index after it, else from. */
   function parse(toks,from,fin){
@@ -1423,11 +1428,10 @@
       if(ci>=0)p.c=ci;
       else if(W.point.test(w))p.a="point";
       else if(W.serve.test(w))p.a="serve";
-      else if(W.undo.test(w)||(W.dO.test(w)&&j>0&&W.un.test(toks[j-1])))p.a="undo";
       else if(W.nw.test(w))p.n=true;
       else if(W.game.test(w)&&p.n)p.a="new";
       else hit=false;
-      if(p.a==="undo"||p.a==="new"||(p.a&&p.c!=null)){run(p);return j+1;}
+      if(p.a==="new"||(p.a&&p.c!=null)){run(p);return j+1;}
       /* One-word points: "red" or "black" alone scores. If "serves" or "point" follows,
          let that word finish the command; at 0-0 wait while the phrase is still coming,
          since "red serves" picks the server there. */
@@ -1447,7 +1451,6 @@
   }
   function run(p){
     awakeUntil=0;lastAct=Date.now();micUi();
-    if(p.a==="undo"){if(!hist.length){notice("Nothing to undo");return;}notice("Heard: undo");undo();return;}
     if(p.a==="new"){
       if(!both()){notice("Choose two players first");return;}
       notice("Heard: new game");
