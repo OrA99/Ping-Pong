@@ -407,6 +407,12 @@ html.app.swap #s2::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
 .row .t2 small{display:block;font:500 13px var(--ft);color:var(--muted);margin-top:1px}
 .row.danger .t2{color:var(--badt)}
 .row.sub{padding-left:58px}
+/* Umpire voice picker: a soft button showing the voice, with the real select on top (invisible). */
+.vsel{position:relative;display:flex;align-items:center;gap:2px;max-width:46%;height:36px;padding:0 6px 0 12px;border-radius:10px;background:var(--surf2);font:600 15px var(--ft)}
+.vsel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vsel .i{flex:none;width:18px;height:18px}
+.vsel select{position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%);opacity:0;width:100%;font-size:16px;cursor:pointer}
+.vsel:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 .hint{font:500 13px var(--ft);color:var(--muted)}
 .hint.pad{padding:10px 14px 12px}
 .tg{position:relative;width:51px;height:31px;border-radius:16px;background:var(--track);flex:none;transition:background .25s}

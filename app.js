@@ -559,6 +559,7 @@
     if(!voiceOn||!window.speechSynthesis||!t)return;
     try{
       speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(t);u.lang=(lang==="he"?"he-IL":"en-US");u.rate=0.95;
+      var v=pickVoice();if(v){u.voice=v;u.lang=v.lang;}
       /* Voice commands ignore what is heard while the umpire talks (plus a short tail). */
       var id=++sayId;speakingUntil=Date.now()+Math.min(8000,1200+t.length*75);
       u.onend=u.onerror=function(){if(id===sayId)speakingUntil=Math.min(speakingUntil,Date.now()+700);};
@@ -568,6 +569,65 @@
   function syncVoice(){
     $("mVoice").setAttribute("aria-checked",String(voiceOn));
     $("mVoice").querySelector(".tg").classList.toggle("on",voiceOn);
+  }
+  /* Umpire voice: per language, the voice chosen in Settings (`ppvc` {en, he}: voiceURI, or none for
+     "Best available"). Best available ranks the phone's voices: Premium, then Enhanced (iPhone: downloaded in
+     Settings › Accessibility › Spoken Content › Voices), known natural voices, and never the novelty voices. */
+  var vcPick=lj("ppvc",{})||{}, VOICES=[];
+  var ODD=/\b(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|deranged|hysterical|pipe organ|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+  function vScore(v){
+    var n=v.name, s=0;
+    if(ODD.test(n))return -99;
+    if(/premium/i.test(n))s+=6;else if(/enhanced|neural|natural/i.test(n))s+=4;
+    if(/\b(ava|zoe|evan|nathan|tom|allison|susan|samantha|serena|daniel|kate|oliver|jamie|noelle|joelle|carmit|google|siri)\b/i.test(n))s+=1;
+    if(/^en[-_]US/i.test(v.lang))s+=0.5;
+    if(v.localService)s+=0.3;
+    return s;
+  }
+  function vLangOk(v){return String(v.lang||"").toLowerCase().replace("_","-").indexOf(lang==="he"?"he":"en")===0||(lang==="he"&&/^iw/i.test(v.lang));}
+  function langVoices(){
+    return VOICES.filter(function(v){return vLangOk(v)&&!ODD.test(v.name);}).sort(function(a,b){return vScore(b)-vScore(a)||a.name.localeCompare(b.name);});
+  }
+  function pickVoice(){
+    var vs=langVoices(), id=vcPick[lang];
+    if(id)for(var i=0;i<vs.length;i++)if(vs[i].voiceURI===id)return vs[i];
+    return vs[0]||null;
+  }
+  function vLabel(v){
+    var q=/premium/i.test(v.name)?"Premium":/enhanced/i.test(v.name)?"Enhanced":"";
+    var nm=v.name.replace(/\s*\((premium|enhanced)\)/i,"").replace(/^(Microsoft|Google)\s+/,"$1 ");
+    var rg=(String(v.lang).split(/[-_]/)[1]||"").toUpperCase();
+    return nm+(q?" · "+q:"")+(rg&&lang!=="he"?" · "+rg:"");
+  }
+  function syncVoices(){
+    if(!window.speechSynthesis)return;
+    VOICES=speechSynthesis.getVoices()||[];
+    var vs=langVoices(), sel=$("vcSel"), cur=pickVoice();
+    $("vcRow").hidden=!vs.length;
+    sel.textContent="";
+    var o=document.createElement("option");o.value="";o.textContent="Best available"+(vs[0]?" ("+vLabel(vs[0])+")":"");sel.appendChild(o);
+    vs.forEach(function(v){var o=document.createElement("option");o.value=v.voiceURI;o.textContent=vLabel(v);sel.appendChild(o);});
+    sel.value=vcPick[lang]&&cur&&cur.voiceURI===vcPick[lang]?cur.voiceURI:"";
+    $("vcName").textContent=cur?vLabel(cur).split(" · ")[0]+(sel.value?"":" (auto)"):"";
+    var good=vs.some(function(v){return /premium|enhanced/i.test(v.name);});
+    $("vch").textContent=good?"":(/iPhone|iPad|Macintosh/.test(navigator.userAgent)?"For a more natural voice, download an Enhanced or Premium "+(lang==="he"?"Hebrew":"English")+" voice in the phone’s Settings › Accessibility › Spoken Content › Voices.":"");
+  }
+  if(window.speechSynthesis){
+    syncVoices();
+    try{speechSynthesis.addEventListener("voiceschanged",syncVoices);}catch(e){speechSynthesis.onvoiceschanged=syncVoices;}
+    /* Some phones fill the list late without the event. */
+    setTimeout(syncVoices,1000);setTimeout(syncVoices,4000);
+    $("vcSel").addEventListener("change",function(){
+      if(this.value)vcPick[lang]=this.value;else delete vcPick[lang];
+      lset("ppvc",JSON.stringify(vcPick));syncVoices();vTest();
+    });
+    $("vcTest").addEventListener("click",vTest);
+  }
+  /* A sample call, spoken even with the umpire switched off. */
+  function vTest(){
+    var on=voiceOn;voiceOn=true;
+    say(lang==="he"?"דנה מגישה. שבע, חמש.":"Dana to serve. Seven, five.");
+    voiceOn=on;
   }
   function toggleVoice(){
     voiceOn=!voiceOn;
@@ -582,7 +642,7 @@
   [["l-en","en"],["l-he","he"]].forEach(function(x){
     $(x[0]).addEventListener("click",function(){
       if(lang===x[1])return;
-      lang=x[1];lset("pplang",lang);syncLang();
+      lang=x[1];lset("pplang",lang);syncLang();syncVoices();
       say(lang==="he"?"הקול פועל":"Voice on");
     });
   });
@@ -743,7 +803,7 @@
   applyFlip();
   $("mFlip").addEventListener("click",function(){set.flip=!set.flip;saveSet();applyFlip();closeMenu();notice("Sides switched");});
   $("mVoice").addEventListener("click",toggleVoice);
-  if(!window.speechSynthesis){$("mVoice").hidden=true;$("umpRow").hidden=true;$("langRow").hidden=true;}
+  if(!window.speechSynthesis){$("mVoice").hidden=true;$("umpRow").hidden=true;$("langRow").hidden=true;$("vcRow").hidden=true;}
 
   /* ---------- Winner screen ---------- */
   function fillOver(){
