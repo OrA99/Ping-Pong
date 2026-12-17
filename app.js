@@ -602,7 +602,7 @@
     }
     if(!both()){if(pl().length)openSetup();else notice(dbMsg());return;}
     /* Volley for serve: the side that wins the rally serves first; no point is scored. */
-    if(S.vol){S.vol=false;pickServer(p);return;}
+    if(S.vol){hist.push(snap());S.vol=false;pickServer(p);return;}
     hist.push(snap());
     var ps=server();
     if(p===0)S.a++; else S.b++;
@@ -627,7 +627,10 @@
     S=x.S;M=x.M;
     if(was.over&&!S.over&&was.gid){api.delGame(was.gid);api.win(was.wid,-1);}
     clearTimeout(overT);closeOver();
-    render();callout(-1);
+    render();
+    /* Undoing the volley's result goes back to the volley for serve. */
+    if(S.vol){say(lang==="he"?"ראלי על ההגשה.":"Volley for serve.");return;}
+    callout(-1);
   }
   /* Starts a game at 0-0 with the same players. The first serve alternates. */
   function newGame(first,silent){
@@ -1346,7 +1349,7 @@
     }
     var cn=SC[p.c];
     /* Volley for serve: "blue", "point blue" or "blue serves" gives that side the serve. */
-    if(S.vol&&!S.over){if(!both())return;notice("Heard: "+cn+" serves");S.vol=false;pickServer(p.c);return;}
+    if(S.vol&&!S.over){if(!both())return;notice("Heard: "+cn+" serves");hist.push(snap());S.vol=false;pickServer(p.c);return;}
     if(p.a==="point"){
       if(S.over){notice(set.ping?"Game over. Say “ping, new game”":"Game over. Say “new game”");return;}
       if(!both()){notice("Choose two players first");return;}
