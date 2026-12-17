@@ -12,6 +12,8 @@ var FIXED = [
   "fonts/Barlow-500.woff2", "fonts/Barlow-600.woff2", "fonts/Barlow-700.woff2",
   "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"
 ];
+/* Vosk voice engine (test): code saved on first use. Its 40 MB model is kept by the engine itself. */
+var VOSK = ["vosk/vosk.wasm.js", "vosk/vosk.worker.js", "vosk/vosk.wasm"];
 var LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js";
 
 self.addEventListener("install", function (e) {
@@ -63,5 +65,5 @@ self.addEventListener("fetch", function (e) {
   var path = url.pathname.replace(/^\//, "");
   if (req.mode === "navigate") { e.respondWith(savedThenRefresh(e, req, "index.html")); return; }
   if (SHELL.indexOf(path) > -1) { e.respondWith(savedThenRefresh(e, req, path)); return; }
-  if (FIXED.indexOf(path) > -1) { e.respondWith(cacheFirst(req)); return; }
+  if (FIXED.indexOf(path) > -1 || VOSK.indexOf(path) > -1) { e.respondWith(cacheFirst(req)); return; }
 });

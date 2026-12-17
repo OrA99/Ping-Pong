@@ -8,7 +8,7 @@
   function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
 
   /* ---------- Per-phone settings (ppset) ---------- */
-  var set={pts:11,every:5,wake:true,cmd:true,ping:true,one:true,hear:false,bo:1,theme:"system"};
+  var set={pts:11,every:5,wake:true,cmd:true,ping:true,one:true,hear:false,bo:1,theme:"system",eng:"web"};
   var ss=lj("ppset",null);
   if(ss){
     if(ss.pts===21)set.pts=21;
@@ -20,6 +20,7 @@
     if(ss.one===false)set.one=false;
     if(ss.bo===3||ss.bo===5)set.bo=ss.bo;
     if(ss.theme==="dark"||ss.theme==="light")set.theme=ss.theme;
+    if(ss.eng==="vosk")set.eng="vosk";
   }
   function saveSet(){lset("ppset",JSON.stringify(set));}
 
@@ -256,8 +257,10 @@
      enough for white text (4.5:1+); gold stays for serve and game point. Stored in players.color.
      Without that column they are stored as hidden rows in the games table (see crow), so they
      are shared all the same. Colors older versions kept on one phone (ppcol) are uploaded once. */
-  var COLORS=[["red","#d7261e"],["black","#1b1e24"],["blue","#1f5fd1"],["green","#12804a"],["purple","#7a3fd6"],["orange","#c2410c"],["teal","#0d7a78"]];
+  var COLORS=[["red","#d7261e"],["black","#1b1e24"],["blue","#1f5fd1"],["green","#12804a"],["purple","#7a3fd6"],["orange","#c2410c"],["aqua","#0d7a78"]];
   var HEX={};COLORS.forEach(function(c){HEX[c[0]]=c[1];});
+  /* "teal" was renamed "aqua" (the Vosk voice model has no word "teal"). */
+  function ccol(c){return c==="teal"?"aqua":c;}
   var hasCol=true, lcol=lj("ppcol",{});
   if(!lcol||typeof lcol!=="object")lcol={};
   function saveLcol(){lset("ppcol",JSON.stringify(lcol));}
@@ -273,7 +276,7 @@
     ks.forEach(function(id){if(DB.players[id]&&!DB.players[id].color&&HEX[lcol[id]])api.color(id,lcol[id]);});
     lcol={};saveLcol();
   }
-  function pcolor(id){var p=id&&DB.players[id], c=(p&&p.color)||lcol[id];return HEX[c]?c:"";}
+  function pcolor(id){var p=id&&DB.players[id], c=ccol((p&&p.color)||lcol[id]);return HEX[c]?c:"";}
   /* The colors two players play in: their own, else red and black; never the same twice. */
   function sideCols(a,b){var c0=pcolor(a)||"red", c1=pcolor(b)||"black";if(c0===c1)c1=c0==="black"?"red":"black";return [c0,c1];}
   var SC=["red","black"];
@@ -1174,7 +1177,7 @@
       sg.querySelectorAll("button").forEach(function(b){
         var on=b.getAttribute("data-v")===String(set[k]);
         b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));
-        b.disabled=lk&&k!=="theme"&&!on;
+        b.disabled=lk&&k!=="theme"&&k!=="eng"&&!on;
       });
     });
     $("lockn").hidden=!lk;
@@ -1183,7 +1186,8 @@
     $("cmdh").textContent=denied?"Microphone access is blocked. Allow it for this site in your browser settings, then turn this off and on.":(set.ping?"Say “ping”, then a command.":"Say a command, like “point red”.")+" Starts with your first tap.";
     $("cmdList").classList.toggle("noping",!set.ping);
     $("cmdList").classList.toggle("noone",!set.one);
-    $("pingRow").hidden=$("oneRow").hidden=$("hearRow").hidden=!SR||!set.cmd;
+    $("pingRow").hidden=$("oneRow").hidden=$("hearRow").hidden=!canCmd()||!set.cmd;
+    $("engRow").hidden=!VS||!set.cmd;$("engh").textContent=engTxt();
     var sy=$("sync");sy.textContent=syncTxt;sy.classList.toggle("ok",syncTxt==="Synced");
     syncLang();
   }
@@ -1193,6 +1197,7 @@
     var sg=b.parentNode, k=sg.getAttribute("data-k"), v=b.getAttribute("data-v");
     if($("setup").contains(sg)){if(su){su[k]=+v;renderSetup();}return;}
     if(k==="theme"){set.theme=v;applyTheme();}
+    else if(k==="eng"){if(set.eng!==v){hush();set.eng=v;engReset();}}
     else{if(locked())return;set[k]=+v;}
     saveSet();syncSettings();render();
   });
@@ -1251,7 +1256,7 @@
     green:[/^(green|greens|grin|gren|grain)$/,/^(green|greens)$/],
     purple:[/^(purple|purples|purpl|pupil)$/,/^(purple|purples)$/],
     orange:[/^(orange|oranges|orang|arrange)$/,/^(orange|oranges)$/],
-    teal:[/^(teal|teel|tiel|teale|steel|tea)$/,/^(teal|teel)$/]};
+    aqua:[/^(aqua|aquas|acqua|akwa|aqwa|aquia)$/,/^(aqua)$/]};
   /* The side a word names: the side's own color; "red" and "black" also still mean
      the first and second side when no side has that color. -1 if none. */
   function colorOf(w,strict){
@@ -1265,13 +1270,75 @@
   var LAST=[W.red,W.black,W.undo,W.dO,W.game,W.serve];
   var rec=null, recOn=false, armed=false, denied=false, started=false, needTap=false,
       awakeUntil=0, done={}, lastAct=0, fails=[], beepAt=0, hearT=null;
+  /* Second engine, for testing against the phone's own: Vosk (offline speech model in WebAssembly,
+     vosk/ folder, lichess-org/vosk-browser). Loaded on first use; the model (40 MB) downloads once
+     and is then kept on the phone by the worker. It only listens for the command words. */
+  var VS=typeof WebAssembly==="object"&&typeof Worker==="function"&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&!!(window.AudioContext||window.webkitAudioContext);
+  function useVosk(){return VS&&set.eng==="vosk";}
+  function canCmd(){return !!SR||VS;}
+  var vk={st:"",cl:null,rg:null,ms:null,src:null,pr:null,on:false,n:0,err:""};
+  var VWORDS=["ping","point","serve","serves","undo","new","game","red","black","blue","green","purple","orange","aqua","for","the","to","[unk]"];
+  function engTxt(){
+    if(!useVosk())return "Phone: the phone’s own speech engine.";
+    return {"":"Vosk test: a 40 MB voice model, downloaded once on your first tap. Works offline.",
+      load:"Loading the voice model…",ready:"Vosk ready.",fail:"Vosk failed: "+vk.err}[vk.st]||"";
+  }
+  function engReset(){awakeUntil=0;done={};if(vk.st==="fail")vk.st="";listen();}
+  function vFail(m){vk.st="fail";vk.err=m||"unknown error";vStop();syncSettings();}
+  function vLoad(){
+    if(vk.st==="load"||vk.st==="ready")return;
+    vk.st="load";vk.err="";syncSettings();
+    var u=function(f){return new URL("vosk/"+f,location.href).href;};
+    import(u("vosk.wasm.js")).then(function(m){
+      return m.createVoskClient({modelUrl:u("model-en.tar.gz"),workerUrl:u("vosk.worker.js"),wasmUrl:u("vosk.wasm"),logLevel:-2});
+    }).then(function(cl){vk.cl=cl;vk.st="ready";syncSettings();listen();},function(e){vFail(e&&e.message||"couldn’t load the model");});
+  }
+  function vRecog(){
+    if(vk.rg)return vk.rg;
+    var rg=vk.rg=new vk.cl.KaldiRecognizer(actx.sampleRate,JSON.stringify(VWORDS));
+    rg.on("partialresult",function(m){var t=m&&m.result&&m.result.partial;if(t)heardOne("v"+vk.n,t,false);});
+    rg.on("result",function(m){var t=m&&m.result&&m.result.text, k="v"+vk.n;if(t)heardOne(k,t,true);delete done[k];vk.n++;});
+    return rg;
+  }
+  function vStart(){
+    if(vk.st!=="ready"){vLoad();return;}
+    if(vk.ms)return;
+    audioUnlock();
+    if(!actx){vFail("no audio");return;}
+    recOn=true;
+    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}}).then(function(ms){
+      if(!wantListen()){ms.getTracks().forEach(function(t){t.stop();});recOn=false;micUi();return;}
+      vk.ms=ms;started=true;
+      var rg=vRecog();
+      vk.src=actx.createMediaStreamSource(ms);
+      vk.pr=actx.createScriptProcessor(4096,1,1);
+      vk.pr.onaudioprocess=function(e){if(vk.on)try{rg.acceptWaveform(e.inputBuffer);}catch(x){}};
+      var g=actx.createGain();g.gain.value=0;
+      vk.src.connect(vk.pr);vk.pr.connect(g);g.connect(actx.destination);
+      vk.on=true;
+      if(actx.state!=="running"){needTap=true;if(both()&&!S.over)notice("Tap to turn the mic back on");vStop();}
+      micUi();
+    },function(e){
+      recOn=false;
+      if(e&&(e.name==="NotAllowedError"||e.name==="SecurityError")){if(started){needTap=true;}else{denied=true;syncSettings();}}
+      micUi();
+    });
+  }
+  function vStop(){
+    vk.on=false;
+    if(vk.pr){try{vk.pr.disconnect();vk.src.disconnect();}catch(e){}vk.pr.onaudioprocess=null;vk.pr=vk.src=null;}
+    if(vk.ms){vk.ms.getTracks().forEach(function(t){t.stop();});vk.ms=null;}
+    if(vk.rg){try{vk.rg.retrieveFinalResult();}catch(e){}}
+    recOn=false;
+  }
   function wantListen(){
-    return !!SR&&set.cmd&&!denied&&!needTap&&armed&&document.visibilityState==="visible"&&
+    return (useVosk()?vk.st!=="fail":!!SR)&&set.cmd&&!denied&&!needTap&&armed&&document.visibilityState==="visible"&&
       (!S.over||Date.now()-Math.max(lastAct,winTime)<120000);
   }
   function micUi(){var m=$("mic");m.hidden=!(recOn&&wantListen());m.classList.toggle("awake",awakeUntil>Date.now());}
   function listen(){
     if(!wantListen()||recOn)return;
+    if(useVosk()){vStart();micUi();return;}
     if(!rec){
       rec=new SR();rec.lang="en-US";rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
       rec.onstart=function(){recOn=true;started=true;done={};micUi();};
@@ -1291,7 +1358,7 @@
     try{rec.start();recOn=true;}catch(e){recOn=e&&e.name==="InvalidStateError";}
     micUi();
   }
-  function hush(){if(rec&&recOn){try{rec.abort();}catch(e){}}awakeUntil=0;micUi();}
+  function hush(){if(vk.ms||vk.on)vStop();else if(rec&&recOn){try{rec.abort();}catch(e){}}awakeUntil=0;micUi();}
   function showHeard(t,fin){
     if(!set.hear)return;
     var d=$("hearDbg");d.textContent=(fin?"":"… ")+t;d.hidden=false;
@@ -1302,14 +1369,19 @@
      word of a result that is still changing only counts if it finishes a command. */
   function heard(e){
     for(var i=e.resultIndex;i<e.results.length;i++){
-      var r=e.results[i], txt=String(r[0]&&r[0].transcript||"");
-      var toks=txt.toLowerCase().replace(/[’']/g,"").split(/[^a-z]+/).filter(Boolean);
-      showHeard(txt,r.isFinal);
-      if(Date.now()<speakingUntil){done[i]=toks.length;continue;}
-      var from=Math.min(done[i]||0,toks.length);
-      /* Several commands in one breath ("red ... red") each count. */
-      for(var end=parse(toks,from,r.isFinal);end>from;end=parse(toks,from,r.isFinal)){from=end;done[i]=end;}
+      var r=e.results[i];
+      heardOne(i,String(r[0]&&r[0].transcript||""),r.isFinal);
     }
+  }
+  /* One result (key i) from either engine. */
+  function heardOne(i,txt,fin){
+    /* Vosk marks words outside its list as [unk]: shown as "…", and never a command word. */
+    var toks=txt.toLowerCase().replace(/[’']/g,"").replace(/\[unk\]/g," ~ ").split(/[^a-z~]+/).filter(Boolean);
+    showHeard(txt.replace(/\[unk\]/g,"…"),fin);
+    if(Date.now()<speakingUntil){done[i]=toks.length;return;}
+    var from=Math.min(done[i]||0,toks.length);
+    /* Several commands in one breath ("red ... red") each count. */
+    for(var end=parse(toks,from,fin);end>from;end=parse(toks,from,fin)){from=end;done[i]=end;}
   }
   /* Without "ping", a bare color only counts said on its own, not inside a sentence
      ("the red ball was out"): the words around it must be commands or nothing. */
@@ -1417,7 +1489,8 @@
     if(recOn&&!wantListen())hush();
     micUi();
   },1000);
-  if(!SR){$("cmdSec").hidden=true;$("cmdList").hidden=true;}
+  if(!canCmd()){$("cmdSec").hidden=true;$("cmdList").hidden=true;}
+  if(set.eng==="vosk"&&!VS)set.eng="web";
   if(!SR&&!window.speechSynthesis){$("voiceT").hidden=true;$("voiceGrp").hidden=true;}
 
   /* ---------- Launch splash ----------
