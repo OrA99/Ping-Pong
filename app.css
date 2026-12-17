@@ -38,9 +38,9 @@
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 /* The color iPhone Safari shows below the page (see edge() in app.js). */
-html{background:var(--blk)}
+html{background:var(--c1,var(--blk))}
 html[data-edge=bg]{background:var(--bg)}
-html[data-edge=red]{background:var(--red)}
+html[data-edge=wc]{background:var(--wc,var(--red))}
 html[data-edge=surf]{background:var(--surf)}
 /* Home Screen app with a too-short page height (see index.html): full-screen layers use the screen height. */
 html.fullh,html.fullh body{height:var(--app-h)}
@@ -61,8 +61,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .court{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--chrome)}
 .half{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;color:#fff;background:var(--c);cursor:pointer;touch-action:manipulation;
   padding:14px max(20px,env(safe-area-inset-right)) 14px max(20px,env(safe-area-inset-left));transition:box-shadow .3s}
-#s1{--c:var(--red);padding-top:max(18px,calc(env(safe-area-inset-top) + 10px))}
-#s2{--c:var(--blk);padding-bottom:max(18px,calc(env(safe-area-inset-bottom) + 8px));box-shadow:inset 0 1px 0 var(--blkedge)}
+#s1{--c:var(--c0,var(--red));padding-top:max(18px,calc(env(safe-area-inset-top) + 10px))}
+#s2{--c:var(--c1,var(--blk));padding-bottom:max(18px,calc(env(safe-area-inset-bottom) + 8px));box-shadow:inset 0 1px 0 var(--blkedge)}
 /* Press feedback on an overlay: a filter or overflow clip on the half makes Safari flicker the flipping tiles. */
 .half::before{content:"";position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .25s;pointer-events:none}
 .half:active::before{opacity:.07;transition:none}
@@ -169,9 +169,6 @@ html.app #s2::after{border-radius:0 0 var(--scr-r) var(--scr-r)}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;transition:background .2s,color .2s}
 .seg>button.on{background:var(--ink);color:var(--bg)}
 .seg.lock>button:not(.on){opacity:.4}
-.coin{flex:none;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fde68a,#f59e0b);box-shadow:inset 0 0 0 2px rgba(0,0,0,.12)}
-.coin.spin{animation:spin .7s ease-out}
-@keyframes spin{to{transform:rotateY(1080deg)}}
 .row2{display:grid;grid-template-columns:1fr 1.25fr;gap:12px}
 .cta{flex:none;width:100%;height:60px;border-radius:18px;background:var(--gold);color:var(--ongold);display:flex;align-items:center;justify-content:center;gap:10px;
   font:800 22px var(--fd);letter-spacing:.08em;text-transform:uppercase;transition:transform .15s,opacity .2s}
@@ -461,3 +458,18 @@ html.app #s2::after{border-radius:0 0 var(--scr-r) var(--scr-r)}
 
 /* Bigger tap areas (44px) for controls drawn smaller: the hit area grows, the look doesn't. */
 .tg::before,.seg.mini>button::before,.btn.soft::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+
+/* ---------- Player colors ---------- */
+.sw{display:flex;flex-wrap:wrap;gap:2px}
+.swb{width:44px;height:44px;border:0;padding:0;background:none;display:grid;place-items:center;cursor:pointer;border-radius:50%}
+.swb::after{content:"";width:30px;height:30px;border-radius:50%;background:var(--sw);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);transition:box-shadow .15s}
+.swb.on::after{box-shadow:0 0 0 3px var(--surf),0 0 0 5px var(--ink)}
+.addsw{justify-content:center;margin:-2px 0 4px}
+#setupSw{display:flex;justify-content:center;margin:-4px 0 2px}
+#setupSw[hidden]{display:none}
+#setupSw .swb.on::after{box-shadow:0 0 0 3px var(--surf),0 0 0 5px var(--ink)}
+.avb{flex:none;width:44px;height:44px;border:0;padding:0;background:none;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.colrow{display:flex;justify-content:center;padding:2px 10px 10px}
+.colrow+.pmr{border-top:1px solid var(--line)}
+.cmds i{font-style:normal}
+#clashNote:empty{display:none}

@@ -20,6 +20,9 @@ create table if not exists public.games (
   t  bigint not null
 );
 
+-- Player colors (red, black, blue, green, purple, orange, teal). Safe to run again.
+alter table public.players add column if not exists color text;
+
 create index if not exists players_club on public.players (club);
 create index if not exists games_club_t on public.games (club, t desc);
 

@@ -92,6 +92,7 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
       <span class="vs" aria-hidden="true">VS</span>
       <button class="pc k" id="pc1" type="button"><span class="av"></span><span class="who"><small>Black side</small><b></b><span></span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
+    <p class="cap" id="clashNote" aria-live="polite"></p>
     <div class="note" id="setupNote" aria-live="polite"></div>
     <div class="rec" id="setupH2h"><b id="shT"></b><span id="shS"></span><div class="split" aria-hidden="true"><i id="shA"></i><i id="shB"></i></div></div>
     </div>
@@ -101,7 +102,6 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
       <div><div class="lbl">Game to</div><div class="seg" data-k="pts"><button type="button" data-v="11">11</button><button type="button" data-v="21">21</button></div></div>
       <div><div class="lbl">Serve every</div><div class="seg" data-k="every"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="5">5</button></div></div>
     </div>
-    <div><div class="lbl">First serve</div><div class="seg" id="serveSeg"><button type="button" data-v="0"></button><button type="button" data-v="coin"><span class="coin"></span>Coin flip</button><button type="button" data-v="1"></button></div></div>
     <div class="spacer"></div>
     <button class="cta" id="start" type="button">Start match <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     </div>
@@ -115,6 +115,7 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
     <div class="hd"><h2 id="pickT">Red side</h2><button class="x" id="pickX" aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <label class="srch" id="pickSearch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pickQ" type="search" placeholder="Find a player" aria-label="Find a player" autocomplete="off" enterkeyhint="search"></label>
     <form class="addrow" id="setupAdd" hidden autocomplete="off"><input id="setupNew" maxlength="14" placeholder="New player name" aria-label="New player name" enterkeyhint="done"><button class="btn" type="submit">Add</button></form>
+    <div id="setupSw" hidden></div>
     <div class="note" id="pickNote" aria-live="polite"></div>
     <div class="grid" id="pickGrid"></div>
     <div class="cap" id="pickCap"></div>
@@ -168,7 +169,7 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
       <div class="row sub" id="pingRow"><span class="t2">Say “ping” first<small>Off: just say “point red”. Faster, may react to talk</small></span><button class="tg" type="button" role="switch" data-t="ping" aria-label="Say ping first"></button></div>
       <div class="row sub" id="oneRow"><span class="t2">One-word points<small>“Red” or “black” alone scores a point</small></span><button class="tg" type="button" role="switch" data-t="one" aria-label="One-word points"></button></div>
       <div class="row sub" id="hearRow"><span class="t2">Show what the mic hears<small>Live words on the court, to check what it understood</small></span><button class="tg" type="button" role="switch" data-t="hear" aria-label="Show what the mic hears"></button></div>
-      <div class="cmds" id="cmdList"><span class="one"><em>ping</em> red</span><span class="one"><em>ping</em> black</span><span><em>ping</em> point red</span><span><em>ping</em> point black</span><span><em>ping</em> red serves</span><span><em>ping</em> black serves</span><span><em>ping</em> undo</span><span><em>ping</em> new game</span></div>
+      <div class="cmds" id="cmdList"><span class="one"><em>ping</em> <i class="cw0">red</i></span><span class="one"><em>ping</em> <i class="cw1">black</i></span><span><em>ping</em> point <i class="cw0">red</i></span><span><em>ping</em> point <i class="cw1">black</i></span><span><em>ping</em> <i class="cw0">red</i> serves</span><span><em>ping</em> <i class="cw1">black</i> serves</span><span><em>ping</em> undo</span><span><em>ping</em> new game</span></div>
     </div>
 
     <div class="st">Game defaults</div>
