@@ -96,6 +96,11 @@
     var P=sb.from("players"), G=sb.from("games"), q;
     if(o.k==="addP")q=P.upsert(prow(o.id,o));
     else if(o.k==="ren")q=P.update({name:o.name}).eq("id",o.id);
+    else if(o.k==="mvc"){
+      /* Move one hidden color row into players.color, then delete the row. */
+      return Promise.resolve(o.color&&HEX[o.color]?P.update({color:o.color}).eq("id",o.id):{error:null})
+        .then(function(r){return r.error?r.error:G.delete().eq("id",CROW+o.id).then(function(x){return x.error||null;});},function(e){return e||{message:"network"};});
+    }
     else if(o.k==="col")q=hasCol?P.update({color:o.color}).eq("id",o.id):G.upsert(crow(o.id,o.color));
     else if(o.k==="delP")q=P.delete().eq("id",o.id).then(function(r){return r.error?r:G.delete().eq("id",CROW+o.id);});
     else if(o.k==="win")q=sb.rpc("add_win",{pid:o.id,d:o.d});
@@ -155,13 +160,16 @@
       if(flushing||out.length){needFetch=true;return;}
       var nb={players:{},games:[]};
       r[0].data.forEach(function(x){nb.players[x.id]={name:String(x.name||"?"),wins:+x.wins||0,t:+x.t||0,color:x.color?String(x.color):""};});
-      var crs={};
+      var crs={}, mv=[];
       nb.games=r[1].data.filter(function(x){if(String(x.id).indexOf(CROW)===0){crs[x.p1]=String(x.n1||"");return false;}return true;})
         .map(function(x){return {id:x.id,p1:x.p1,p2:x.p2,n1:String(x.n1||""),n2:String(x.n2||""),a:+x.a||0,b:+x.b||0,t:+x.t||0};});
       Object.keys(nb.players).forEach(function(id){if(!nb.players[id].color&&crs[id])nb.players[id].color=crs[id];});
+      /* Once the players.color column exists, colors stored as hidden rows move into it. */
+      if(hasCol)Object.keys(crs).forEach(function(id){mv.push([id,nb.players[id]?nb.players[id].color:""]);});
       base=nb;lset("ppcache",JSON.stringify({club:club,players:nb.players,games:nb.games}));
       dbState="ready";offline=false;dbErr="";
       rebuild();status();seed();upColors();
+      mv.forEach(function(x){act({k:"mvc",id:x[0],color:x[1]});});
     }).catch(function(e){
       if(e&&e.code==="42703"&&hasCol){noColorCol();fetchAll();return;}
       dbErr=e&&e.code?String(e.code):"";
