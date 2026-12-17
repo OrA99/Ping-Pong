@@ -497,6 +497,9 @@
       h.classList.toggle("gp",live&&gp===i);
       h.querySelector(".tag").textContent=matchPoint(gp)?"Match point":"Game point";
       h.classList.toggle("dk",SC[i]==="black");
+      /* During the volley both sides show a gold "Won the volley?" badge to tap. */
+      h.classList.toggle("vol",!!S.vol&&ready);
+      h.querySelector(".srv").lastChild.textContent=S.vol?"Won the volley?":"Serving";
       h.querySelector(".side").textContent=capw(SC[i]);
       h.setAttribute("aria-label",(S.over?"Start next game":S.vol?nm[i]+" won the volley: serves first":"Point for "+nm[i])+", "+SC[i]+" side"+(srv?", serving":""));
       /* Serve dots: filled = serves left before it switches (not shown from deuce or with every 1). */
@@ -813,7 +816,7 @@
   function setupNote(t){$("setupNote").textContent=t;clearTimeout(snoteT);if(t)snoteT=setTimeout(function(){$("setupNote").textContent="";},3500);}
   function pickNote(t){$("pickNote").textContent=t;clearTimeout(pnT);if(t)pnT=setTimeout(function(){$("pickNote").textContent="";},3500);}
   function openSetup(){
-    su={sel:[sel[0],sel[1]],bo:set.bo,pts:set.pts,every:set.every};
+    su={sel:[sel[0],sel[1]],first:"vol",bo:set.bo,pts:set.pts,every:set.every};
     setupNote(locked()?"Starting a new match ends the current one.":"");
     renderSetup();show("setup","#start");$("setup").scrollTop=0;
   }
@@ -858,6 +861,10 @@
       $("shA").style.width=(tot?v.r[0]/tot*100:50)+"%";$("shB").style.width=(tot?v.r[1]/tot*100:50)+"%";
       $("shA").style.background=HEX[uc[0]];$("shB").style.background=HEX[uc[1]];
     }
+    /* First serve: the red-side player, a volley for serve (default), or the black-side player. */
+    var sb0=$("serveSeg").children;
+    sb0[0].textContent=n0;sb0[2].textContent=n1;
+    Array.prototype.forEach.call(sb0,function(b){var on=String(su.first)===b.getAttribute("data-v");b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
     $("setup").querySelectorAll(".seg[data-k]").forEach(function(sg){
       var k=sg.getAttribute("data-k");
       sg.querySelectorAll("button").forEach(function(b){var on=b.getAttribute("data-v")===String(su[k]);b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
@@ -902,6 +909,10 @@
     }
     $("pickCap").textContent="Picking the "+other.toLowerCase()+" player swaps the sides.";
   }
+  $("serveSeg").addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!su)return;
+    var v=b.getAttribute("data-v");su.first=v==="vol"?"vol":+v;renderSetup();
+  });
   $("setupAdd").addEventListener("submit",function(e){
     e.preventDefault();
     var v=$("setupNew").value.trim();
@@ -917,8 +928,12 @@
     sel=[su.sel[0],su.sel[1]];saveSel();
     set.bo=su.bo;set.pts=su.pts;set.every=su.every;saveSet();
     M=newM();
+    var f=su.first;
     closeSetup();
-    startVol();
+    if(f==="vol"){startVol();return;}
+    newGame(f,true);
+    var n=names()[f];
+    say(lang==="he"?"משחק חדש. הגשה ל"+n+".":"New game. "+n+" to serve.");
   });
 
   /* ---------- Stats: ranking, versus, history, players ---------- */
