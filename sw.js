@@ -1,10 +1,11 @@
 /* What's the Score? service worker: keeps the app on the phone so it opens with no network.
-   - App files (page, app.js, app.css, manifest): network first, so a new deploy shows on the
-     next open; the saved copy is used offline or when the network takes over 1.5s.
+   - App files (page, app.js, app.css, manifest): the saved copy opens at once (no white wait for
+     the network at launch) and a fresh copy is fetched in the background, so a new deploy shows
+     on the next open. With nothing saved yet, the network is used.
    - Files that never change (fonts, icons, the pinned supabase-js): saved copy first.
    - Database calls (Supabase) and anything else: not touched.
    Bump VERSION when a fixed file (font, icon, supabase-js version) changes. */
-var VERSION = "wts-1";
+var VERSION = "wts-2";
 var SHELL = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest"];
 var FIXED = [
   "fonts/BarlowCondensed-600.woff2", "fonts/BarlowCondensed-700.woff2", "fonts/BarlowCondensed-800.woff2",
@@ -37,20 +38,16 @@ function save(req, res) {
   }
   return res;
 }
-/* Network first with a time limit; the saved copy if the network fails or is slow. */
-function networkFirst(req, key) {
-  return new Promise(function (resolve) {
-    var settled = false;
-    function give(r) { if (!settled && r) { settled = true; resolve(r); } }
-    var t = setTimeout(function () { fromCache(key).then(give); }, 1500);
-    fetch(req).then(function (res) {
-      clearTimeout(t);
-      save(key, res);
-      give(res);
-    }).catch(function () {
-      clearTimeout(t);
-      fromCache(key).then(function (r) { give(r || Response.error()); });
-    });
+/* Saved copy at once, refreshed in the background (kept alive by waitUntil). */
+function savedThenRefresh(e, req, key) {
+  var fresh = fetch(req, { cache: "no-cache" }).then(function (res) {
+    if (!res.ok) return res;
+    var copy = res.clone();
+    return caches.open(VERSION).then(function (c) { return c.put(key, copy); }).then(function () { return res; });
+  });
+  e.waitUntil(fresh.catch(function () {}));
+  return fromCache(key).then(function (r) {
+    return r || fresh.catch(function () { return Response.error(); });
   });
 }
 function cacheFirst(req) {
@@ -64,7 +61,7 @@ self.addEventListener("fetch", function (e) {
   if (url.href === LIB) { e.respondWith(cacheFirst(req)); return; }
   if (url.origin !== self.location.origin) return;
   var path = url.pathname.replace(/^\//, "");
-  if (req.mode === "navigate") { e.respondWith(networkFirst(req, "index.html")); return; }
-  if (SHELL.indexOf(path) > -1) { e.respondWith(networkFirst(req, path)); return; }
+  if (req.mode === "navigate") { e.respondWith(savedThenRefresh(e, req, "index.html")); return; }
+  if (SHELL.indexOf(path) > -1) { e.respondWith(savedThenRefresh(e, req, path)); return; }
   if (FIXED.indexOf(path) > -1) { e.respondWith(cacheFirst(req)); return; }
 });
