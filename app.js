@@ -610,7 +610,7 @@
     sel.value=vcPick[lang]&&cur&&cur.voiceURI===vcPick[lang]?cur.voiceURI:"";
     $("vcName").textContent=cur?vLabel(cur).split(" · ")[0]+(sel.value?"":" (auto)"):"";
     var good=vs.some(function(v){return /premium|enhanced/i.test(v.name);});
-    $("vch").textContent=good?"":(/iPhone|iPad|Macintosh/.test(navigator.userAgent)?"For a more natural voice, download an Enhanced or Premium "+(lang==="he"?"Hebrew":"English")+" voice in the phone’s Settings › Accessibility › Spoken Content › Voices.":"");
+    $("vch").textContent=good?"":(/iPhone|iPad|Macintosh/.test(navigator.userAgent)?"For a more natural voice, download an Enhanced or Premium "+(lang==="he"?"Hebrew":"English")+" voice in the phone’s Settings › Accessibility › Read & Speak › Voices (on older iOS: Spoken Content).":"");
   }
   if(window.speechSynthesis){
     syncVoices();
