@@ -1277,7 +1277,16 @@
   function useVosk(){return VS&&set.eng==="vosk";}
   function canCmd(){return !!SR||VS;}
   var vk={st:"",cl:null,rg:null,ms:null,src:null,pr:null,on:false,n:0,err:""};
-  var VWORDS=["ping","point","serve","serves","undo","new","game","red","black","blue","green","purple","orange","aqua","for","the","to","[unk]"];
+  /* Command words, then everyday words that sound like them or are said at the table: with only the
+     commands to pick from, Vosk forced talk onto them ("ready" -> "red", "I do..." -> "undo").
+     Only command words heard with confidence >= VCONF count ("ping" at any confidence: on its own
+     it only wakes the mic); every other word becomes "~". No ping-like extras (pink, thing): they took
+     "ping" away. */
+  var VCMD=["ping","point","serve","serves","undo","new","game","red","black","blue","green","purple","orange","aqua","for","the","to"];
+  var VWORDS=VCMD.concat(["[unk]","ready","bread","head","said","bed","back","blank","do","you","no","know","and","under","into",
+    "same","name","came","paint","joint","nerve","server","service","a","i","it","is","that","what",
+    "was","yes","nice","shot","out","ball","net","one","two","good","go","on","come","let","score","table","great","in","of","my","your","again"]);
+  var VCONF=0.75;
   function engTxt(){
     if(!useVosk())return "Phone: the phone’s own speech engine.";
     return {"":"Vosk test: a 40 MB voice model, downloaded once on your first tap. Works offline.",
@@ -1296,8 +1305,18 @@
   function vRecog(){
     if(vk.rg)return vk.rg;
     var rg=vk.rg=new vk.cl.KaldiRecognizer(actx.sampleRate,JSON.stringify(VWORDS));
-    rg.on("partialresult",function(m){var t=m&&m.result&&m.result.partial;if(t)heardOne("v"+vk.n,t,false);});
-    rg.on("result",function(m){var t=m&&m.result&&m.result.text, k="v"+vk.n;if(t)heardOne(k,t,true);delete done[k];vk.n++;});
+    rg.setWords(true);
+    /* Partial results only feed "Show what the mic hears": acting on them gave false points and
+       undos, since Vosk changes its mind mid-phrase. Commands run on the final result of each
+       phrase (about half a second after you stop talking). */
+    rg.on("partialresult",function(m){var t=m&&m.result&&m.result.partial;if(t)showHeard(t.replace(/\[unk\]/g,"…"),false);});
+    rg.on("result",function(m){
+      var r=m&&m.result, ws=(r&&r.result)||[];
+      if(!ws.length)return;
+      var toks=ws.map(function(w){return VCMD.indexOf(w.word)>-1&&(+w.conf>=VCONF||w.word==="ping"||W.fill.test(w.word))?w.word:"~";});
+      /* Shown: sure command words, unsure ones with "?", anything else as "…". */
+      heardOne("v"+(vk.n++),ws.map(function(w,j){return toks[j]!=="~"?w.word:VCMD.indexOf(w.word)>-1?w.word+"?":"…";}).join(" ").replace(/…( …)+/g,"…"),true,toks);
+    });
     return rg;
   }
   function vStart(){
@@ -1374,10 +1393,10 @@
     }
   }
   /* One result (key i) from either engine. */
-  function heardOne(i,txt,fin){
-    /* Vosk marks words outside its list as [unk]: shown as "…", and never a command word. */
-    var toks=txt.toLowerCase().replace(/[’']/g,"").replace(/\[unk\]/g," ~ ").split(/[^a-z~]+/).filter(Boolean);
-    showHeard(txt.replace(/\[unk\]/g,"…"),fin);
+  function heardOne(i,txt,fin,toks){
+    /* Vosk passes its tokens ("~" for any word that isn't a sure command word). */
+    toks=toks||txt.toLowerCase().replace(/[’']/g,"").split(/[^a-z]+/).filter(Boolean);
+    showHeard(txt,fin);
     if(Date.now()<speakingUntil){done[i]=toks.length;return;}
     var from=Math.min(done[i]||0,toks.length);
     /* Several commands in one breath ("red ... red") each count. */
