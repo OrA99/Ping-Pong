@@ -85,19 +85,24 @@
     clearGames:function(){act({k:"clear"});}
   };
   function prow(id,r){var o={id:id,club:club,name:r.name,wins:r.wins||0,t:r.t||Date.now()};if(hasCol&&r.color)o.color=r.color;return o;}
+  /* Player colors without a players.color column: one row per player in the games table, id
+     "col-<player id>", color in n1, a = b = t = 0. They are read into the players and never
+     shown as games. With the column (supabase.sql), the column is used instead. */
+  var CROW="col-";
+  function crow(id,c){return {id:CROW+id,club:club,p1:id,p2:id,n1:c,n2:"",a:0,b:0,t:0};}
   function grow(g){return {id:g.id,club:club,p1:g.p1,p2:g.p2,n1:String(g.n1||""),n2:String(g.n2||""),a:g.a,b:g.b,t:g.t};}
   /* Sends one change. Resolves to null, or the error. */
   function send(o){
     var P=sb.from("players"), G=sb.from("games"), q;
     if(o.k==="addP")q=P.upsert(prow(o.id,o));
     else if(o.k==="ren")q=P.update({name:o.name}).eq("id",o.id);
-    else if(o.k==="col"){if(!hasCol)return Promise.resolve(null);q=P.update({color:o.color}).eq("id",o.id);}
-    else if(o.k==="delP")q=P.delete().eq("id",o.id);
+    else if(o.k==="col")q=hasCol?P.update({color:o.color}).eq("id",o.id):G.upsert(crow(o.id,o.color));
+    else if(o.k==="delP")q=P.delete().eq("id",o.id).then(function(r){return r.error?r:G.delete().eq("id",CROW+o.id);});
     else if(o.k==="win")q=sb.rpc("add_win",{pid:o.id,d:o.d});
     else if(o.k==="addG")q=G.upsert(grow(o.g));
     else if(o.k==="delG")q=G.delete().eq("id",o.id);
     else if(o.k==="reset")q=P.update({wins:0}).eq("club",club);
-    else if(o.k==="clear")q=G.delete().eq("club",club);
+    else if(o.k==="clear")q=G.delete().eq("club",club).not("id","like",CROW+"%");
     else if(o.k==="bulk"){
       return Promise.resolve(o.players.length?P.upsert(o.players.map(function(r){return prow(r.id,r);})):{error:null})
         .then(function(r){if(r.error)return r.error;return o.games.length?G.upsert(o.games.map(grow)):{error:null};})
@@ -150,7 +155,10 @@
       if(flushing||out.length){needFetch=true;return;}
       var nb={players:{},games:[]};
       r[0].data.forEach(function(x){nb.players[x.id]={name:String(x.name||"?"),wins:+x.wins||0,t:+x.t||0,color:x.color?String(x.color):""};});
-      nb.games=r[1].data.map(function(x){return {id:x.id,p1:x.p1,p2:x.p2,n1:String(x.n1||""),n2:String(x.n2||""),a:+x.a||0,b:+x.b||0,t:+x.t||0};});
+      var crs={};
+      nb.games=r[1].data.filter(function(x){if(String(x.id).indexOf(CROW)===0){crs[x.p1]=String(x.n1||"");return false;}return true;})
+        .map(function(x){return {id:x.id,p1:x.p1,p2:x.p2,n1:String(x.n1||""),n2:String(x.n2||""),a:+x.a||0,b:+x.b||0,t:+x.t||0};});
+      Object.keys(nb.players).forEach(function(id){if(!nb.players[id].color&&crs[id])nb.players[id].color=crs[id];});
       base=nb;lset("ppcache",JSON.stringify({club:club,players:nb.players,games:nb.games}));
       dbState="ready";offline=false;dbErr="";
       rebuild();status();seed();upColors();
@@ -238,8 +246,8 @@
   /* ---------- Player colors ----------
      Each player has a color; their court side, cards and winner screen take it. All are deep
      enough for white text (4.5:1+); gold stays for serve and game point. Stored in players.color.
-     Without that column (supabase.sql not updated yet) colors are kept on this phone (ppcol)
-     and uploaded once the column exists. */
+     Without that column they are stored as hidden rows in the games table (see crow), so they
+     are shared all the same. Colors older versions kept on one phone (ppcol) are uploaded once. */
   var COLORS=[["red","#d7261e"],["black","#1b1e24"],["blue","#1f5fd1"],["green","#12804a"],["purple","#7a3fd6"],["orange","#c2410c"],["teal","#0d7a78"]];
   var HEX={};COLORS.forEach(function(c){HEX[c[0]]=c[1];});
   var hasCol=true, lcol=lj("ppcol",{});
@@ -247,12 +255,12 @@
   function saveLcol(){lset("ppcol",JSON.stringify(lcol));}
   function noColorCol(){
     hasCol=false;
-    out.forEach(function(o){if((o.k==="col"||o.k==="addP")&&o.color)lcol[o.id]=o.color;});
-    out=out.filter(function(o){return o.k!=="col";});saveOut();saveLcol();rebuild();
+    var add=[];
+    out.forEach(function(o){if(o.k==="addP"&&o.color)add.push({k:"col",id:o.id,color:o.color});});
+    out=out.concat(add);saveOut();rebuild();
   }
   /* Colors kept on this phone go to the database once it has the column. */
   function upColors(){
-    if(!hasCol)return;
     var ks=Object.keys(lcol);if(!ks.length)return;
     ks.forEach(function(id){if(DB.players[id]&&!DB.players[id].color&&HEX[lcol[id]])api.color(id,lcol[id]);});
     lcol={};saveLcol();
@@ -264,7 +272,7 @@
   function capw(s){return s.charAt(0).toUpperCase()+s.slice(1);}
   function setColor(id,c){
     if(!DB.players[id]||!HEX[c])return;
-    if(hasCol)api.color(id,c);else{lcol[id]=c;saveLcol();changed();}
+    api.color(id,c);
   }
   /* For a new player: the color fewest players have. */
   function freeColor(){
@@ -1135,7 +1143,7 @@
       }
     });
     body.appendChild(card);
-    body.appendChild(el("div","cap","Tap a name to rename, a circle to change the color. Deleted players keep their name in past games."+(hasCol?"":" Colors are saved on this phone until the database is updated (supabase.sql).")));
+    body.appendChild(el("div","cap","Tap a name to rename, a circle to change the color. Deleted players keep their name in past games."));
   }
 
   /* ---------- Settings ---------- */
