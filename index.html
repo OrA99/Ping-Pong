@@ -107,6 +107,7 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
   <div class="sheet menu" role="dialog" aria-modal="true" aria-label="Menu">
     <div class="grab"></div>
     <button class="mi" id="mNew"><span class="ic" style="background:var(--red)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>New match</button>
+    <button class="mi" id="mBack" hidden><span class="ic" style="background:var(--red)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></span>Back to game</button>
     <button class="mi" id="mFlip"><span class="ic" style="background:#0d7a78"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg></span>Switch sides</button>
     <button class="mi" id="mStats"><span class="ic" style="background:#a16207"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></span>Stats &amp; players</button>
     <button class="mi" id="mSettings"><span class="ic" style="background:#64748b"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span>Settings</button>
@@ -117,7 +118,7 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
 <!-- New match -->
 <div class="screen" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="setupT">
   <div class="scr setup">
-    <div class="hd"><h1 id="setupT">New match</h1><button class="x" id="setupX" aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="hd"><h1 id="setupT">New match</h1><button class="ib" id="setupMenu" aria-label="Menu" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button></div>
     <div class="colL">
     <div class="pcs">
       <button class="pc r" id="pc0" type="button"><span class="av"></span><span class="who"><small>Red side</small><b></b><span></span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>

@@ -765,7 +765,7 @@
   /* ---------- Overlays: shared open/close ---------- */
   /* Everything behind the open sheet or screen is inert, so Tab and screen
      readers stay inside it. The topmost one wins: panels, picker, then screens. */
-  var LAYERS=["settings","stats","picker","setup","menu","over"];
+  var LAYERS=["settings","stats","picker","menu","setup","over"];
   function syncInert(){
     var top=null;
     for(var i=0;i<LAYERS.length;i++)if(!$(LAYERS[i]).hidden){top=LAYERS[i];break;}
@@ -803,16 +803,24 @@
     if(!$("settings").hidden)hide("settings");
     else if(!$("stats").hidden)hide("stats");
     else if(!$("picker").hidden)closePicker();
-    else if(!$("setup").hidden)closeSetup();
     else if(!$("menu").hidden)closeMenu();
     else if(!$("over").hidden)closeOver();
   });
 
   /* ---------- Menu ---------- */
-  function openMenu(){syncVoice();show("menu","#mNew");}
+  /* Also opened from the New match screen (it has the menu button instead of a close button):
+     there "New match" is hidden and "Back to game" returns to the court, if there is a game to go back to. */
+  function openMenu(){
+    syncVoice();
+    var inSetup=!$("setup").hidden;
+    $("mNew").hidden=inSetup;$("mBack").hidden=!(inSetup&&both());
+    show("menu",inSetup?($("mBack").hidden?"#mFlip":"#mBack"):"#mNew");
+  }
   function closeMenu(){hide("menu");}
   $("menuBtn").addEventListener("click",openMenu);
   $("mNew").addEventListener("click",function(){closeMenu();openSetup();});
+  $("mBack").addEventListener("click",function(){closeMenu();closeSetup();});
+  $("setupMenu").addEventListener("click",openMenu);
   $("mStats").addEventListener("click",function(){closeMenu();openStats();});
   $("mSettings").addEventListener("click",function(){closeMenu();openSettings();});
   /* Switch sides: shows the second player on top (or left), to match where the players stand.
@@ -960,7 +968,6 @@
     renderSetup();show("setup","#start");$("setup").scrollTop=0;
   }
   function closeSetup(){closePicker();hide("setup");su=null;}
-  $("setupX").addEventListener("click",closeSetup);
   function setupOk(){return !!(su&&DB.players[su.sel[0]]&&DB.players[su.sel[1]]&&su.sel[0]!==su.sel[1]);}
   /* Picking the other side's player swaps the two sides. */
   function pickSetup(i,id){
