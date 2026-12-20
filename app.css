@@ -257,8 +257,8 @@ html.app.swap #s2::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
 .pc .av{width:64px;height:64px;font-size:28px;background:rgba(255,255,255,.16);color:#fff}
 .pc .who{flex:1;min-width:0}
 .pc .who small{display:block;font:700 12px var(--fd);letter-spacing:.16em;text-transform:uppercase;color:#fff}
-.pc .who b{display:flex;align-items:center;gap:8px;font:800 36px/1.02 var(--fd);min-width:0}
-.pc .who b .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pc .who>b{display:flex;align-items:center;gap:8px;font:800 36px/1.02 var(--fd);min-width:0}
+.pc .who>b .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .pc .who>span{font:600 14px var(--ft);color:#fff}
 .pc .chev{opacity:.75}
 .pcs .vs{align-self:flex-start;margin:-23px 0 -23px 22px;z-index:2;width:56px;height:56px;border-radius:50%;background:var(--gold);color:var(--ongold);display:grid;place-items:center;font:800 22px var(--fd);box-shadow:0 0 0 6px var(--bg);pointer-events:none}
@@ -278,7 +278,7 @@ html.app.swap #s2::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
   .setup .hd h1{font-size:32px}
   .pc{height:88px}
   .pc .av{width:54px;height:54px;font-size:24px}
-  .pc .who b{font-size:30px}
+  .pc .who>b{font-size:30px}
   .setup #start{height:52px;position:static;box-shadow:none;margin-top:4px}
   .setup .lbl{margin-bottom:6px}
 }
@@ -322,6 +322,7 @@ html.app.swap #s2::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
    .streak: one flame + the count in a pill. The flame breathes; a longer streak only warms it. */
 .streak{display:inline-flex;align-items:center;gap:.22em;flex:none;height:1.75em;padding:0 .6em 0 .42em;border-radius:999px;
   background:rgba(0,0,0,.26);color:#fff;font:800 16px/1 var(--fd);font-variant-numeric:tabular-nums;position:relative;overflow:hidden;vertical-align:middle}
+.streak>b{font:inherit;letter-spacing:0;display:inline;padding:0;margin:0}
 .streak .fl,.hotTag .fl{width:.95em;height:1.2em;flex:none;overflow:visible;transform-origin:50% 92%;animation:breathe 1.9s ease-in-out infinite}
 .fl .fo{fill:url(#flG)} .fl .fc{fill:#fff7d6;opacity:.92}
 @keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.05,1.1)}}
@@ -340,7 +341,7 @@ html.app.swap #s2::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
 .nm{align-items:center;gap:8px}
 .stk{display:flex;flex:none}
 .stk:empty{display:none}
-.pc .who b .streak{font-size:17px}
+.pc .who>b .streak{font-size:17px}
 .pt .streak{position:absolute;top:8px;left:8px;font-size:13px}
 .pt:not(.selr):not(.selk) .streak{background:#1b1e24}
 .pt:not(.selr):not(.selk) .streak.s5,.pt:not(.selr):not(.selk) .streak.s6{background:linear-gradient(90deg,#9a3412,#1b1e24 70%)}
