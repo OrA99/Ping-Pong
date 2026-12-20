@@ -71,6 +71,11 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<!-- Shared gradients for the streak flame (see fire() in app.js). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="flG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f97316"/><stop offset=".6" stop-color="#fb923c"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
+  <linearGradient id="flH" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset=".55" stop-color="#f97316"/><stop offset="1" stop-color="#fde047"/></linearGradient>
+</defs></svg>
 
 <!-- Launch splash: the icon played out, then the halves open like doors (app.js removes it). -->
 <div id="splash" aria-hidden="true">
@@ -82,7 +87,7 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
 <!-- Court -->
 <main class="court" id="court">
   <section class="half" id="s1" role="button" tabindex="0" aria-label="Add point for red side">
-    <div class="top"><span class="nm" id="nm1"><span class="nt">…</span></span><span class="srv" aria-hidden="true"><b></b>Serving</span><span class="dots" id="dots1" aria-hidden="true"></span></div>
+    <div class="top"><span class="nm" id="nm1"><span class="nt">…</span><span class="stk"></span></span><span class="srv" aria-hidden="true"><b></b>Serving</span><span class="dots" id="dots1" aria-hidden="true"></span></div>
     <div class="score" id="a"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
     <div class="foot" aria-hidden="true"><div class="games" id="pips1"></div><span class="side">Red</span><span class="tag"></span></div>
   </section>
@@ -96,7 +101,7 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
     <button class="ib" id="menuBtn" aria-label="Menu" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   </div>
   <section class="half" id="s2" role="button" tabindex="0" aria-label="Add point for black side">
-    <div class="top"><span class="nm" id="nm2"><span class="nt">…</span></span><span class="srv" aria-hidden="true"><b></b>Serving</span><span class="dots" id="dots2" aria-hidden="true"></span></div>
+    <div class="top"><span class="nm" id="nm2"><span class="nt">…</span><span class="stk"></span></span><span class="srv" aria-hidden="true"><b></b>Serving</span><span class="dots" id="dots2" aria-hidden="true"></span></div>
     <div class="score" id="b"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
     <div class="foot" aria-hidden="true"><div class="games" id="pips2"></div><span class="side">Black</span><span class="tag"></span></div>
   </section>

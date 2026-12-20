@@ -463,13 +463,13 @@
     for(var i=0;i<gs.length;i++){if((gs[i].a>gs[i].b?gs[i].p1:gs[i].p2)===id)n++;else break;}
     return n;
   }
-  /* Animated flame (from 2 wins in a row). It grows with the streak: level f2..f6 sets the size,
-     the number of tongues, the glow and the speed. withCount adds the number next to it. */
-  var FLAME='<svg viewBox="0 0 24 32" aria-hidden="true"><path class="fo" d="M12 1c1 6 8 9.5 8 18a8 8 0 0 1-16 0c0-4.5 2.2-7 3.4-9 .4 3 1.8 4.6 3.1 4.8C9.6 9.2 11.6 5.2 12 1z"/><path class="fm" d="M12.4 11c.6 3.6 4.6 5.6 4.6 10.4a5 5 0 0 1-10 0c0-2.6 1.3-4 2-5.2.3 1.6 1.1 2.5 1.9 2.6-.4-3 .9-5.4 1.5-7.8z"/><path class="fc" d="M12.3 19.5c.4 2 2.6 3 2.6 5.4a2.9 2.9 0 0 1-5.8 0c0-1.6 1-2.6 1.6-3.4.2 1 .6 1.4 1 1.5-.1-1.4.3-2.5.6-3.5z"/></svg>';
-  function fire(n,withCount){
-    var lv=Math.min(n,6), f=el("span","fire f"+lv), k=lv<3?1:lv<5?2:3;
-    for(var i=0;i<k;i++){var s=el("span","tn"+i);s.innerHTML=FLAME;f.appendChild(s);}
-    if(withCount)f.appendChild(el("i",null,String(n)));
+  /* Streak badge (2+ wins in a row): one flame and the count in a small pill, the same on the
+     court, New match, the picker and the winner screen. The flame breathes gently; a longer
+     streak (levels s2..s6) only warms it: glow, a gold ring from 4, hotter colors and a slow sheen from 5. */
+  var FLAME='<svg class="fl" viewBox="0 0 24 30" aria-hidden="true"><path class="fo" d="M12 1.5c.6 4.2 3.4 6.6 5.3 9.4 1.6 2.3 2.7 4.6 2.7 7.6A8 8 0 0 1 4 18.5c0-3.3 1.6-5.8 3.6-7.6-.2 2.1.5 3.9 1.9 4.9C9.1 10.5 10.7 5.6 12 1.5z"/><path class="fc" d="M12.2 14.5c.4 2.2 2.6 3.6 2.6 6.4a2.8 2.8 0 1 1-5.6 0c0-1.7.8-2.9 1.7-3.8.1 1 .5 1.6 1 1.8-.2-1.6 0-3.1.3-4.4z"/></svg>';
+  function fire(n){
+    var f=el("span","streak s"+Math.min(n,6));
+    f.innerHTML=FLAME;f.appendChild(el("b",null,String(n)));
     f.setAttribute("aria-hidden","true");
     return f;
   }
@@ -530,6 +530,9 @@
     [0,1].forEach(function(i){
       var h=$("s"+(i+1)), srv=live&&sv===i;
       h.querySelector(".nt").textContent=pname(sel[i])||(dbState==="ready"?"Choose player":"…");
+      /* Streak badge next to the name (rebuilt only when the count changes, so it doesn't restart). */
+      var sk=h.querySelector(".stk"), sn=both()?streak(sel[i]):0;
+      if(sk.getAttribute("data-n")!==String(sn)){sk.setAttribute("data-n",String(sn));sk.innerHTML="";if(sn>=2)sk.appendChild(fire(sn));}
       h.classList.toggle("serving",srv);
       h.classList.toggle("win",w===i);
       h.classList.toggle("gp",live&&gp===i);
@@ -841,10 +844,8 @@
     $("over").style.setProperty("--wc",wc);document.documentElement.style.setProperty("--wc",wc);
     $("ovK").textContent=match?"Game "+(m0+m1)+" · Best of "+set.bo:"Single game · to "+set.pts;
     var h=$("ovW");h.innerHTML="";
-    var st=streak(sel[w]), ns=el("span",null,nm[w]);
-    if(st>=2){ns.appendChild(document.createTextNode(" "));ns.appendChild(fire(st,false));}
-    h.appendChild(ns);
-    heat(st);
+    h.appendChild(el("span",null,nm[w]));
+    heat(streak(sel[w]));
     var e=el("span");e.appendChild(el("em",null,"wins the"));h.appendChild(e);
     h.appendChild(el("span",null,done?"match":"game"));
     var s=$("ovS");s.innerHTML="";
@@ -858,35 +859,23 @@
     $("ovNext").textContent=set.bo===1?"Play again":M.done?"Rematch":"Next game";
     fitWin();
   }
-  /* Winner on a streak: a tag ("3 wins in a row · Heating up"), sparks rising from 3 in a row,
-     and from 4 a wall of flames along the bottom that grows with the streak. */
+  /* Winner on a streak: one badge under the kicker. It pops in after the title and its number
+     rolls up from the old streak to the new one; from 4 a soft warm glow sits behind the title. */
+  var HEAT=["","","Hot streak","Heating up","On fire","Blazing","Unstoppable"];
   function heat(n){
     var v=$("over").querySelector(".victory"), lv=Math.min(n,6), t=$("ovFire");
-    v.querySelectorAll(".embers,.blaze").forEach(function(x){x.remove();});
     v.className="victory"+(n>=2?" hot h"+lv:"");
-    t.hidden=n<2;t.innerHTML="";
-    if(n<2)return;
-    t.appendChild(fire(n,false));
-    t.appendChild(el("b",null,n+" wins in a row"));
-    t.appendChild(el("span",null,n>=6?"Unstoppable":n>=5?"On fire":n>=4?"Blazing":n>=3?"Heating up":"Hot streak"));
-    if(lv>=4){
-      var bz=el("div","blaze"), cnt=lv>=6?14:lv>=5?11:9;bz.setAttribute("aria-hidden","true");
-      for(var i=0;i<cnt;i++){var s=el("span");s.innerHTML=FLAME;
-        s.style.left=(i/(cnt-1)*100)+"%";s.style.setProperty("--fh",(0.55+((i*37)%10)/22).toFixed(2));
-        s.style.animationDelay=(-(i*0.37)%1.2).toFixed(2)+"s";bz.appendChild(s);}
-      v.insertBefore(bz,v.firstChild);
-    }
-    if(lv>=3&&!calm){
-      var em=el("div","embers"), ne=lv>=6?40:lv>=5?30:lv>=4?20:12;em.setAttribute("aria-hidden","true");
-      for(var j=0;j<ne;j++){var e=el("i");
-        e.style.left=(Math.random()*100).toFixed(1)+"%";
-        e.style.setProperty("--s",(2+Math.random()*(lv>=5?5:3)).toFixed(1)+"px");
-        e.style.setProperty("--x",(Math.random()*60-30).toFixed(0)+"px");
-        e.style.animationDuration=(2.6+Math.random()*3).toFixed(2)+"s";
-        e.style.animationDelay=(-Math.random()*5).toFixed(2)+"s";
-        em.appendChild(e);}
-      v.insertBefore(em,v.firstChild);
-    }
+    /* The screen is refilled when data reloads: keep the badge (and its one-time animation) if unchanged. */
+    if(t.getAttribute("data-n")===String(n)&&!t.hidden===n>=2)return;
+    t.setAttribute("data-n",String(n));
+    t.hidden=n<2;t.innerHTML="";t.className="hotTag s"+lv;
+    if(n<2){t.removeAttribute("aria-label");return;}
+    t.innerHTML=FLAME;
+    var r=el("span","roll");r.appendChild(el("span",null,String(n-1)));r.appendChild(el("span",null,String(n)));
+    t.appendChild(r);
+    t.appendChild(el("b",null,"in a row"));
+    t.appendChild(el("i",null,HEAT[lv]));
+    t.setAttribute("role","img");t.setAttribute("aria-label",n+" wins in a row. "+HEAT[lv]);
   }
   /* The winner's name is as big as fits: long names shrink to the screen width. */
   function fitWin(){
@@ -902,7 +891,7 @@
     show("over","#ovNext");fillOver();edge("over");
     if(party)confetti(set.bo>1&&M.done);
   }
-  function closeOver(){hide("over");stopConfetti();}
+  function closeOver(){hide("over");stopConfetti();$("ovFire").removeAttribute("data-n");}
 
   /* ---------- Confetti (winner screen) ----------
      A canvas over everything (no pointer events). Pieces burst up from the name,
@@ -993,7 +982,7 @@
       c.querySelector(".av").textContent=p?initials(p.name):"+";
       var nb=c.querySelector(".who b"), st=p?streak(p.id):0;nb.textContent="";
       nb.appendChild(el("span","nm",p?p.name:dbState==="ready"?"Choose player":dbMsg()));
-      if(st>=2)nb.appendChild(fire(st,true));
+      if(st>=2)nb.appendChild(fire(st));
       c.querySelector(".who > span").textContent=p?pinfo(p):"";
       c.setAttribute("aria-label",capw(uc[i])+" side: "+(p?p.name+", "+pinfo(p)+(st>=2?", "+streakTxt(st):""):"no player")+". Change player");
     });
@@ -1045,7 +1034,7 @@
       var b=el("button","pt"+(me?(i?" selk":" selr"):"")+(oth?" oth":""));b.type="button";
       if(me){b.style.background=HEX[uc[i]];var ck=el("span","ck");ck.innerHTML=CHECK;ck.style.color=HEX[uc[i]];b.appendChild(ck);}
       if(oth){var bd=el("span","badge",other);bd.style.background=HEX[uc[1-i]];b.appendChild(bd);}
-      var pst=streak(p.id);if(pst>=2)b.appendChild(fire(pst,true));
+      var pst=streak(p.id);if(pst>=2)b.appendChild(fire(pst));
       b.appendChild(av(p.name,null,me?"":pcolor(p.id)));b.appendChild(el("b",null,p.name));b.appendChild(el("span",null,winsTxt(p.wins)));
       b.setAttribute("aria-pressed",String(me));
       b.setAttribute("aria-label",p.name+", "+winsTxt(p.wins)+(pst>=2?", "+streakTxt(pst):"")+(oth?", on the "+other.toLowerCase()+" side: picking swaps the sides":""));
