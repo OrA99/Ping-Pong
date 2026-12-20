@@ -257,8 +257,9 @@ html.app.swap #s2::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
 .pc .av{width:64px;height:64px;font-size:28px;background:rgba(255,255,255,.16);color:#fff}
 .pc .who{flex:1;min-width:0}
 .pc .who small{display:block;font:700 12px var(--fd);letter-spacing:.16em;text-transform:uppercase;color:#fff}
-.pc .who b{display:block;font:800 36px/1.02 var(--fd);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pc .who span{font:600 14px var(--ft);color:#fff}
+.pc .who b{display:flex;align-items:center;gap:8px;font:800 36px/1.02 var(--fd);min-width:0}
+.pc .who b .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pc .who>span{font:600 14px var(--ft);color:#fff}
 .pc .chev{opacity:.75}
 .pcs .vs{align-self:flex-start;margin:-23px 0 -23px 22px;z-index:2;width:56px;height:56px;border-radius:50%;background:var(--gold);color:var(--ongold);display:grid;place-items:center;font:800 22px var(--fd);box-shadow:0 0 0 6px var(--bg);pointer-events:none}
 .rec{display:flex;flex-direction:column;padding:12px 14px;border-radius:16px;background:var(--surf)}
@@ -316,6 +317,58 @@ html.app.swap #s2::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
   .wr{gap:10px;padding-top:44px}
   .wr .cta{height:50px}
 }
+
+/* ---------- Hot streak (2+ wins in a row) ----------
+   .fire: animated flame; f2..f6 grow with the streak (size, tongues, glow, speed). */
+.fire{--fs:1;display:inline-flex;align-items:flex-end;flex:none;vertical-align:-.04em;line-height:1}
+.fire>span{display:block;width:calc(.62em*var(--fs));height:calc(.82em*var(--fs));transform-origin:50% 100%;
+  animation:flick 1.2s ease-in-out infinite alternate;filter:drop-shadow(0 0 calc(.06em*var(--fs)) rgba(251,146,60,.7))}
+.fire>span svg{display:block;width:100%;height:100%;overflow:visible}
+.fire .fo{fill:#f97316}.fire .fm{fill:#fbbf24}.fire .fc{fill:#fff7d6}
+.fire>span.tn1{margin-left:-.28em;height:calc(.6em*var(--fs));width:calc(.46em*var(--fs));animation-duration:.9s;animation-delay:-.4s;order:-1}
+.fire>span.tn2{margin-left:-.22em;height:calc(.56em*var(--fs));width:calc(.42em*var(--fs));animation-duration:1s;animation-delay:-.7s}
+.fire i{font:800 .62em/1 var(--fd);font-style:normal;margin-left:.12em;color:#fff;text-shadow:0 0 .3em rgba(249,115,22,.9)}
+.fire.f2{--fs:.8}
+.fire.f3{--fs:.95}.fire.f3>span{animation-duration:.9s;filter:drop-shadow(0 0 .1em rgba(251,146,60,.85))}
+.fire.f4{--fs:1.05}.fire.f4>span{animation-duration:.75s;filter:drop-shadow(0 0 .14em rgba(249,115,22,.95))}
+.fire.f5{--fs:1.15}.fire.f5>span{animation-duration:.6s;filter:drop-shadow(0 0 .18em #f97316)}
+.fire.f6{--fs:1.3}.fire.f6>span{animation-duration:.5s;filter:drop-shadow(0 0 .22em #f97316) drop-shadow(0 0 .08em #fde047)}
+@keyframes flick{
+  0%{transform:scale(1,1) skewX(0)}
+  30%{transform:scale(.95,1.08) skewX(-4deg)}
+  60%{transform:scale(1.04,.94) skewX(3deg)}
+  100%{transform:scale(.98,1.1) skewX(-2deg)}
+}
+/* Setup cards and picker tiles: the flame with the count. */
+.pc .fire{font-size:30px}
+.pt .fire{position:absolute;top:7px;left:8px;font-size:24px}
+.pt:not(.selr):not(.selk) .fire i{color:var(--goldt);text-shadow:none}
+/* Winner screen */
+.ovW span.fire{display:inline-flex;font-size:.7em;vertical-align:.02em}
+.ovW span.fire>span{display:block}
+.hotTag{align-self:flex-start;display:flex;align-items:center;gap:10px;padding:6px 14px 6px 10px;border-radius:999px;background:rgba(0,0,0,.3);font-size:30px;margin:-6px 0 2px}
+.hotTag b{font:800 18px var(--fd);letter-spacing:.06em;text-transform:uppercase;color:#fff;white-space:nowrap}
+.hotTag span{font:700 13px var(--fd);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);white-space:nowrap}
+.hotTag[hidden]{display:none}
+.victory.hot .wl,.victory.hot .wr{position:relative;z-index:1}
+.victory.hot .cta.line{background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.victory.h4 .hotTag,.victory.h5 .hotTag,.victory.h6 .hotTag{box-shadow:0 0 0 2px rgba(251,191,36,.55),0 0 22px rgba(249,115,22,.55)}
+/* Sparks rising over the whole screen (3+). */
+.embers{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.embers i{position:absolute;bottom:-12px;width:var(--s);height:var(--s);border-radius:50%;
+  background:radial-gradient(circle,#fff7d6 0,#fbbf24 40%,rgba(249,115,22,0) 72%);animation:rise 4s linear infinite;opacity:0}
+@keyframes rise{0%{transform:translate(0,0);opacity:0}12%{opacity:1}80%{opacity:.8}100%{transform:translate(var(--x),-92vh);opacity:0}}
+/* A wall of flames along the bottom (4+), taller with the streak. */
+.blaze{position:absolute;left:0;right:0;bottom:0;height:var(--bh,min(80px,14vh));opacity:.9;pointer-events:none;z-index:0;overflow:hidden;
+  background:linear-gradient(to top,rgba(249,115,22,.55),rgba(249,115,22,0))}
+.victory.h5 .blaze{--bh:min(120px,20vh)}.victory.h6 .blaze{--bh:min(170px,26vh)}
+.blaze span{position:absolute;bottom:-6px;width:22%;height:calc(100% * var(--fh,.8));transform:translateX(-50%);transform-origin:50% 100%;
+  animation:flick 1s ease-in-out infinite alternate;filter:drop-shadow(0 0 10px rgba(249,115,22,.8))}
+.blaze span svg{width:100%;height:100%;display:block}
+.blaze .fo{fill:#f97316}.blaze .fm{fill:#fbbf24}.blaze .fc{fill:#fff7d6}
+.victory.h6 .blaze span{animation-duration:.6s}
+@keyframes flickc{0%{transform:translateX(-50%) scale(1,1)}100%{transform:translateX(-50%) scale(.94,1.1) skewX(-4deg)}}
+.blaze span{animation-name:flickc}
 
 /* Confetti canvas over the winner screen */
 #confetti{position:fixed;inset:0;width:100%;height:100%;z-index:15;pointer-events:none}
