@@ -174,18 +174,24 @@
       <form id="aEmailF" class="aform" autocomplete="on" novalidate>
         <label class="lbl" for="aEmail">Email</label>
         <input id="aEmail" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="you@example.com" required>
-        <button class="cta" type="submit" id="aSend">Email me a code</button>
+        <button class="cta" type="submit" id="aSend">Email me a sign-in link</button>
       </form>
     </div>
     <form id="aStep2" class="astep aform" hidden autocomplete="off" novalidate>
-      <p class="lead">Enter the code we sent to <b id="aTo"></b></p>
-      <label class="lbl" for="aCode">Code</label>
-      <input id="aCode" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10" placeholder="••••••" required>
-      <button class="cta" type="submit" id="aVerify">Sign in</button>
-      <div class="alinks"><button type="button" class="lnk" id="aBack">Use another email</button><button type="button" class="lnk" id="aResend">Send a new code</button></div>
+      <p class="lead">We emailed <b id="aTo"></b></p>
+      <ol class="asteps">
+        <li>Open the email from <b>Supabase Auth</b> (check spam too).</li>
+        <li>Press and hold the <b>Log In</b> link (or <b>Confirm your mail</b>) and tap <b>Copy Link</b>.</li>
+        <li>Come back and tap <b>Paste link</b>.</li>
+      </ol>
+      <button class="cta" type="button" id="aPaste">Paste link</button>
+      <label class="lbl" for="aCode">Or paste it here</label>
+      <input id="aCode" type="text" inputmode="url" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="2000" placeholder="Link or code from the email">
+      <button class="cta line2" type="submit" id="aVerify">Sign in</button>
+      <div class="alinks"><button type="button" class="lnk" id="aBack">Use another email</button><button type="button" class="lnk" id="aResend">Send a new email</button></div>
     </form>
     <p class="amsg" id="aMsg" role="alert" aria-live="assertive"></p>
-    <p class="fine">No password: we email you a one-time code. Your hubs and scores are only visible to the people in them.</p>
+    <p class="fine">No password: we email you a one-time sign-in link. Your hubs and scores are only visible to the people in them.</p>
   </div>
 </div>
 

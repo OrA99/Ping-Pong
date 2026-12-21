@@ -7,23 +7,17 @@ These settings live in the Supabase dashboard (project `ping-pong`) and can only
 - **Site URL**: `https://pingpong-nine-rho.vercel.app`
 - **Redirect URLs**: add `https://pingpong-nine-rho.vercel.app/**`
 
-## 2. Required: the email code (Authentication › Emails › Templates)
-The app signs in with a 6-digit code typed into the app (a link would open Safari instead of the
-Home Screen app). Put the code in both the **Magic Link** and the **Confirm signup** templates
-(new people get "Confirm signup" the first time). Subject: `Your What’s the Score? code`. Body:
+## 2. Email sign-in works with Supabase's standard email (free plan)
+Nothing to change. The standard email has a "Log In" (or "Confirm your mail") link. People copy that link
+(press and hold › Copy Link) and tap **Paste link** in the app, which works in the Home Screen app on iPhone;
+tapping the link instead signs them in in Safari. The app sends these emails through a second supabase-js
+client with the implicit flow, so the link carries a plain token that `verifyOtp({token_hash, type})` accepts.
 
-```html
-<h2>Your sign-in code</h2>
-<p>Enter this code in What’s the Score?:</p>
-<p style="font-size:30px;font-weight:700;letter-spacing:6px">{{ .Token }}</p>
-<p>It works once and expires soon. If you didn’t ask for it, ignore this email: nobody can sign in without the code.</p>
-```
-No link in the email: nothing to click means nothing to phish.
+Optional, if template editing is ever available (Supabase asks for a paid plan or custom SMTP): put
+`{{ .Token }}` in the Magic Link and Confirm signup templates; the same field in the app also takes a 6-digit code.
 
-Recommended in Authentication › Providers › Email: Email OTP Expiration `600` (10 minutes), OTP length 6.
-
-## 3. Needed before other people can use email codes: your own email sender (SMTP)
-Supabase's built-in sender only emails the project's team members (that's you), a few per hour.
+## 3. Needed before other people can sign in by email: your own email sender (SMTP)
+Supabase's built-in sender only emails the project's team members (that's you), and only a few emails an hour for the whole project.
 For everyone else, add a sender in Authentication › Emails › SMTP Settings, for example Resend
 (free tier: 3,000 emails a month): create an account, verify a domain (or use their test domain),
 make an API key, and enter host `smtp.resend.com`, port `465`, user `resend`, password = the API key.

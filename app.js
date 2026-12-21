@@ -233,6 +233,13 @@
     if(c&&c.players){base={players:c.players,games:Array.isArray(c.games)?c.games:[]};dbState="ready";offline=true;rebuild();status();}
     else if(out.length){rebuild();}
     hubUi();
+    /* A sign-in link tapped in the email opens the app with #access_token=…: keep it and clear the address bar. */
+    var hashSes=null;
+    if(/(^#|&)access_token=/.test(location.hash||"")){
+      var hp=new URLSearchParams(location.hash.slice(1));
+      if(hp.get("access_token")&&hp.get("refresh_token"))hashSes={access_token:hp.get("access_token"),refresh_token:hp.get("refresh_token")};
+      try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}
+    }
     var sc=document.createElement("script");
     /* supabase-js 2.119.2, served from this site (no third-party script; see lib/README.md). */
     sc.src="lib/supabase.js";
@@ -243,7 +250,10 @@
         /* Signed out here or in another tab, or the session could not be renewed. */
         if(ev==="SIGNED_OUT"&&me){me=null;wipeLocal();goHub("");}
       });
-      sb.auth.getSession().then(function(r){
+      /* Sends the sign-in emails. Its links carry a plain token, so the link can be pasted into the
+         app (Home Screen app on iPhone) as well as tapped (opens Safari). Keeps no session itself. */
+      try{mailer=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,flowType:"implicit",storageKey:"pp-mailer"}});}catch(e){mailer=sb;}
+      (hashSes?sb.auth.setSession(hashSes):sb.auth.getSession()).then(function(r){
         cleanUrl();
         var ses=r&&r.data&&r.data.session;
         if(!ses){showAuth(r&&r.error?authErr(r.error):"");return;}
@@ -321,7 +331,7 @@
   }
 
   /* ---------- Sign-in screen ---------- */
-  var aEmail="", aNext=0, aBusy=false;
+  var aEmail="", aNext=0, aBusy=false, mailer=null;
   function aMsg(t,good){var m=$("aMsg");m.textContent=t||"";m.classList.toggle("good",!!good);}
   function aStep(n){$("aStep1").hidden=n!==1;$("aStep2").hidden=n!==2;}
   function showAuth(msg){
@@ -335,25 +345,25 @@
   /* Plain words for the errors people can act on. */
   function authErr(e){
     var m=String(e&&e.message||""), st=e&&e.status;
+    if(/email rate limit|over_email_send/i.test(m)||e&&e.code==="over_email_send_rate_limit")return "Too many sign-in emails were sent in the last hour (the free email service allows only a few). Try again in an hour.";
     if(st===429||/rate limit|too many/i.test(m))return "Too many tries. Wait a minute, then try again.";
     if(/not authorized|not allowed/i.test(m))return "Email sign-in isn't open for this address yet.";
-    if(/expired|invalid|otp/i.test(m))return "That code is wrong or has expired. Check it, or send a new one.";
+    if(/expired|invalid|otp/i.test(m))return "That link has expired or was already used. Send a new email.";
     if(/fetch|network|load failed|offline/i.test(m)||!st&&!m)return "No connection. Try again when you're online.";
     if(/provider is not enabled|unsupported provider/i.test(m))return "That sign-in option isn't set up yet. Use your email.";
     return m||"Something went wrong. Try again.";
   }
-  function aLock(on){aBusy=on;["aSend","aVerify","aResend","aApple","aGoogle"].forEach(function(id){$(id).disabled=on;});}
+  function aLock(on){aBusy=on;["aSend","aVerify","aResend","aPaste","aApple","aGoogle"].forEach(function(id){$(id).disabled=on;});}
   function sendCode(email){
     if(!sb){aMsg("No connection. Try again when you're online.");return;}
     if(Date.now()<aNext){aMsg("You can ask for a new code in "+Math.ceil((aNext-Date.now())/1000)+" s.");return;}
     aLock(true);aMsg("Sending…",true);
-    sb.auth.signInWithOtp({email:email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}}).then(function(r){
+    (mailer||sb).auth.signInWithOtp({email:email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}}).then(function(r){
       aLock(false);
       if(r.error){aMsg(authErr(r.error));return;}
       aEmail=email;aNext=Date.now()+60000;
       $("aTo").textContent=email;$("aCode").value="";aStep(2);
-      aMsg("Code sent. It can take a minute to arrive; check spam too.",true);
-      try{$("aCode").focus();}catch(x){}
+      aMsg("Sent. It can take a minute to arrive.",true);
     },function(e){aLock(false);aMsg(authErr(e));});
   }
   $("aEmailF").addEventListener("submit",function(e){
@@ -364,16 +374,27 @@
   });
   $("aStep2").addEventListener("submit",function(e){
     e.preventDefault();if(aBusy)return;
-    var c=$("aCode").value.replace(/\D/g,"");
-    if(c.length<6){aMsg("Enter the code from the email.");return;}
+    verifyPasted($("aCode").value);
+  });
+  /* Accepts the link from the email (its token) or a code, if the email shows one. */
+  var LINK_TYPES=["magiclink","signup","email","invite"];
+  function verifyPasted(v){
+    v=String(v||"").trim();
+    var q=null, m=/[?&]token=([A-Za-z0-9_-]{10,200})/.exec(v), t=/[?&]type=([a-z_]+)/.exec(v);
+    if(m)q={token_hash:m[1],type:t&&LINK_TYPES.indexOf(t[1])>-1?t[1]:"email"};
+    else{var c=v.replace(/\D/g,"");if(c.length>=6&&c.length<=10&&/^[\d\s-]+$/.test(v))q={email:aEmail,token:c,type:"email"};}
+    if(!q){aMsg(v?"That isn't the link from the email. Press and hold Log In, tap Copy Link, then Paste link.":"Paste the link from the email.");return;}
     aLock(true);aMsg("Checking…",true);
-    sb.auth.verifyOtp({email:aEmail,token:c,type:"email"}).then(function(r){
+    sb.auth.verifyOtp(q).then(function(r){
       aLock(false);
       if(r.error||!r.data||!r.data.user){aMsg(authErr(r.error||{message:"invalid"}));return;}
       aMsg("");signedIn(r.data.user);
     },function(x){aLock(false);aMsg(authErr(x));});
+  }
+  $("aPaste").addEventListener("click",function(){
+    if(!navigator.clipboard||!navigator.clipboard.readText){aMsg("Paste the link in the box below.");try{$("aCode").focus();}catch(e){}return;}
+    navigator.clipboard.readText().then(function(t){$("aCode").value=t||"";verifyPasted(t);},function(){aMsg("Paste the link in the box below.");try{$("aCode").focus();}catch(e){}});
   });
-  $("aCode").addEventListener("input",function(){var v=this.value.replace(/\D/g,"");if(v!==this.value)this.value=v;});
   $("aBack").addEventListener("click",function(){aStep(1);aMsg("");try{$("aEmail").focus();}catch(e){}});
   $("aResend").addEventListener("click",function(){if(!aBusy&&aEmail)sendCode(aEmail);});
   ["apple","google"].forEach(function(p){
