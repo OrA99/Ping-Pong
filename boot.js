@@ -5,8 +5,11 @@ try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t
    bar height), leaving a black strip at the bottom. Then the full-screen layers take the screen height. */
 (function(){
   var r=document.documentElement;
+  /* iPhone / iPad only: on Android the screen height includes the system bars, so taking it made the
+     layers taller than the window and cut off the bottom (the New match screen couldn't reach Start). */
+  var ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   function fit(){
-    var sa=navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+    var sa=ios&&(navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches));
     var land=innerWidth>innerHeight, h=land?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height), gap=h-innerHeight;
     var on=sa&&gap>1&&gap<120;
     r.classList.toggle("fullh",on);
