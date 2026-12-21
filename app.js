@@ -240,6 +240,11 @@
       if(hp.get("access_token")&&hp.get("refresh_token"))hashSes={access_token:hp.get("access_token"),refresh_token:hp.get("refresh_token")};
       try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}
     }
+    /* Apple / Google send people back with ?error_description=… when they cancel or something fails. */
+    var oErr=null;
+    var em=/[?&#]error_description=([^&#]*)/.exec(location.search+location.hash);
+    if(em){try{oErr=decodeURIComponent(em[1].replace(/\+/g," "));}catch(e){oErr="Sign-in didn't finish.";}}
+    loadProv();
     var sc=document.createElement("script");
     /* supabase-js 2.119.2, served from this site (no third-party script; see lib/README.md). */
     sc.src="lib/supabase.js";
@@ -256,7 +261,7 @@
       (hashSes?sb.auth.setSession(hashSes):sb.auth.getSession()).then(function(r){
         cleanUrl();
         var ses=r&&r.data&&r.data.session;
-        if(!ses){showAuth(r&&r.error?authErr(r.error):"");return;}
+        if(!ses){showAuth(r&&r.error?authErr(r.error):oErr?"Sign-in didn't finish: "+oErr.slice(0,120)+". Try again.":"");return;}
         signedIn(ses.user);
       },function(){cleanUrl();if(hasSession()&&hub){offline=true;status();}else showAuth("No connection. Try again when you're online.");});
     };
@@ -334,13 +339,32 @@
   var aEmail="", aNext=0, aBusy=false, mailer=null;
   function aMsg(t,good){var m=$("aMsg");m.textContent=t||"";m.classList.toggle("good",!!good);}
   function aStep(n){$("aStep1").hidden=n!==1;$("aStep2").hidden=n!==2;}
+  /* Apple / Google buttons show by themselves once a provider is turned on in Supabase:
+     the project's public auth settings say which are on (cached for the next open). */
+  var prov=lj("ppauthp",null)||cfg.providers, emailOpen=false;
+  function authOpts(){
+    var ap=prov.indexOf("apple")>-1, gg=prov.indexOf("google")>-1, any=ap||gg;
+    $("aApple").hidden=!ap;$("aGoogle").hidden=!gg;
+    /* With Apple or Google on, email is a fallback behind "Use email instead". */
+    var em=!any||emailOpen;
+    $("aEmailF").hidden=!em;$("aOr").hidden=!(any&&em);$("aUseEmail").hidden=em;
+    $("aFine").textContent=any?(gg&&ap?"Sign in with your Apple or Google account.":"Sign in with your "+(ap?"Apple":"Google")+" account."):"No password: we email you a one-time sign-in link.";
+  }
+  function loadProv(){
+    fetch(cfg.url+"/auth/v1/settings",{headers:{apikey:cfg.key}}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+      if(!j||!j.external)return;
+      prov=["apple","google"].filter(function(p){return j.external[p]===true;});
+      try{localStorage.setItem("ppauthp",JSON.stringify(prov));}catch(e){}
+      authOpts();
+    },function(){});
+  }
+  $("aUseEmail").addEventListener("click",function(){emailOpen=true;authOpts();try{$("aEmail").focus();}catch(e){}});
   function showAuth(msg){
-    var ap=cfg.providers.indexOf("apple")>-1, gg=cfg.providers.indexOf("google")>-1;
-    $("aApple").hidden=!ap;$("aGoogle").hidden=!gg;$("aOr").hidden=!(ap||gg);
+    authOpts();
     var j=lj("ppjoin",null);
     $("authLead").textContent=j?"You have an invite. Sign in to join the hub.":"Sign in to keep score with your groups.";
     aStep(1);aMsg(msg||"");
-    show("auth","#aEmail");
+    show("auth",$("aEmailF").hidden?($("aApple").hidden?"#aGoogle":"#aApple"):"#aEmail");
   }
   /* Plain words for the errors people can act on. */
   function authErr(e){
@@ -350,7 +374,7 @@
     if(/not authorized|not allowed/i.test(m))return "Email sign-in isn't open for this address yet.";
     if(/expired|invalid|otp/i.test(m))return "That link has expired or was already used. Send a new email.";
     if(/fetch|network|load failed|offline/i.test(m)||!st&&!m)return "No connection. Try again when you're online.";
-    if(/provider is not enabled|unsupported provider/i.test(m))return "That sign-in option isn't set up yet. Use your email.";
+    if(/provider is not enabled|unsupported provider/i.test(m))return "That sign-in option isn't set up yet.";
     return m||"Something went wrong. Try again.";
   }
   function aLock(on){aBusy=on;["aSend","aVerify","aResend","aPaste","aApple","aGoogle"].forEach(function(id){$(id).disabled=on;});}
