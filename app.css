@@ -178,6 +178,8 @@ html.app.swap #s2::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
 .hd h1{font:800 40px/1 var(--fd);letter-spacing:.005em;text-transform:uppercase}
 .hd h2{font:800 30px/1 var(--fd);text-transform:uppercase}
 .x{position:relative;width:44px;height:44px;border-radius:50%;background:var(--surf2);display:grid;place-items:center;color:var(--muted);flex:none}
+/* Ring inside the round button, so nothing next to it (the sticky tab bar) can cover it. */
+.x:focus-visible{outline-offset:-3px}
 .x svg.i{width:20px;height:20px}
 .lbl{font:700 13px var(--fd);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
 .st{font:700 13px var(--fd);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:8px 6px 0}
@@ -372,7 +374,7 @@ html.app.swap #s2::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
 .panel{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;animation:rise .25s cubic-bezier(.2,.9,.3,1);
   padding:max(16px,calc(env(safe-area-inset-top) + 8px)) max(18px,env(safe-area-inset-right)) max(30px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
 .pin{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
-.tabs{display:flex;gap:4px;background:var(--surf);padding:4px;border-radius:14px;position:sticky;top:0;z-index:2;box-shadow:0 -16px 0 var(--bg)}
+.tabs{display:flex;gap:4px;background:var(--surf);padding:4px;border-radius:14px;position:sticky;top:0;z-index:2;box-shadow:0 -12px 0 var(--bg)}
 .tabs button{flex:1;min-height:44px;border-radius:10px;font:700 16px var(--fd);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center}
 .tabs button.on{background:var(--surf2);color:var(--ink)}
 .tabBody{display:flex;flex-direction:column;gap:12px}
