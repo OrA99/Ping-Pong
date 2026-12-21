@@ -34,15 +34,25 @@
 
   /* ---------- Data: players and finished games ----------
      Stored in the Supabase database (tables players and games, rows tagged with
-     the club). DB is what the app shows: the last copy loaded from the server
+     the hub). DB is what the app shows: the last copy loaded from the server
      ("base", also kept on the phone as an offline copy in ppcache) with the
      changes still waiting to be sent ("out", kept in ppout) applied on top.
      DB.players: id -> {name, wins, t, color}
      DB.games:   newest first, {id, p1, p2, n1, n2, a, b, t} */
-  var cfg=window.PP_SUPABASE, sb=null, club=String(window.PP_CLUB||"main");
-  var dbState=(cfg&&cfg.url&&cfg.key)?"connecting":"none", dbErr="";
+  /* The publishable key is meant to be public: what it can read and write is decided by the
+     database's row level security (supabase/hubs.sql), per signed-in user and hub. */
+  var cfg={
+    url:"https://rckddekokaoxlxksnxus.supabase.co",
+    key:"sb_publishable_WN666Ct3cvnS2ik2VjtFBg_ftEhgHgd",
+    /* Sign-in providers turned on in Supabase › Authentication › Providers, besides email codes. */
+    providers:[]
+  };
+  /* The current hub (playing group). Its data on this phone is kept under keys ending in ":<hub id>". */
+  var sb=null, hub=String(lget("pphub")||"");
+  function K(k){return k+":"+hub;}
+  var dbState="connecting", dbErr="";
   var DB={players:{},games:[]}, sel=[null,null];
-  var base={players:{},games:[]}, out=lj("ppout",[]), flushing=false, needFetch=false, seeded=false;
+  var base={players:{},games:[]}, out=hub?lj(K("ppout"),[]):[], flushing=false, needFetch=false, seeded=false;
   if(!Array.isArray(out))out=[];
   function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
   function clone(x){return JSON.parse(JSON.stringify(x));}
@@ -51,6 +61,7 @@
   /* Why there are no players to show yet. */
   function dbMsg(){
     if(dbState==="none")return "Database not set up";
+    if(dbState==="nohub")return "Create or join a hub first";
     if(dbState==="error")return "Can't reach the database"+(dbErr?" ("+dbErr+")":"");
     return "Connecting to the database…";
   }
@@ -73,7 +84,7 @@
     }
   }
   function rebuild(){DB=clone(base);out.forEach(function(o){apply(o,DB);});commit();}
-  function saveOut(){lset("ppout",JSON.stringify(out));}
+  function saveOut(){if(hub)lset(K("ppout"),JSON.stringify(out));}
   function act(o){out.push(o);saveOut();apply(o,DB);commit();flush();}
   var api={
     addPlayer:function(name,color){var id=uid();act({k:"addP",id:id,name:name,wins:0,t:Date.now(),color:color||""});return id;},
@@ -86,13 +97,13 @@
     resetWins:function(){act({k:"reset"});},
     clearGames:function(){act({k:"clear"});}
   };
-  function prow(id,r){var o={id:id,club:club,name:r.name,wins:r.wins||0,t:r.t||Date.now()};if(hasCol&&r.color)o.color=r.color;return o;}
+  function prow(id,r){var o={id:id,hub_id:hub,name:r.name,wins:r.wins||0,t:r.t||Date.now()};if(hasCol&&r.color)o.color=r.color;return o;}
   /* Player colors without a players.color column: one row per player in the games table, id
      "col-<player id>", color in n1, a = b = t = 0. They are read into the players and never
      shown as games. With the column (supabase.sql), the column is used instead. */
   var CROW="col-";
-  function crow(id,c){return {id:CROW+id,club:club,p1:id,p2:id,n1:c,n2:"",a:0,b:0,t:0};}
-  function grow(g){return {id:g.id,club:club,p1:g.p1,p2:g.p2,n1:String(g.n1||""),n2:String(g.n2||""),a:g.a,b:g.b,t:g.t};}
+  function crow(id,c){return {id:CROW+id,hub_id:hub,p1:id,p2:id,n1:c,n2:"",a:0,b:0,t:0};}
+  function grow(g){return {id:g.id,hub_id:hub,p1:g.p1,p2:g.p2,n1:String(g.n1||""),n2:String(g.n2||""),a:g.a,b:g.b,t:g.t};}
   /* Sends one change. Resolves to null, or the error. */
   function send(o){
     var P=sb.from("players"), G=sb.from("games"), q;
@@ -108,8 +119,8 @@
     else if(o.k==="win")q=sb.rpc("add_win",{pid:o.id,d:o.d});
     else if(o.k==="addG")q=G.upsert(grow(o.g));
     else if(o.k==="delG")q=G.delete().eq("id",o.id);
-    else if(o.k==="reset")q=P.update({wins:0}).eq("club",club);
-    else if(o.k==="clear")q=G.delete().eq("club",club).not("id","like",CROW+"%");
+    else if(o.k==="reset")q=P.update({wins:0}).eq("hub_id",hub);
+    else if(o.k==="clear")q=G.delete().eq("hub_id",hub).not("id","like",CROW+"%");
     else if(o.k==="bulk"){
       return Promise.resolve(o.players.length?P.upsert(o.players.map(function(r){return prow(r.id,r);})):{error:null})
         .then(function(r){if(r.error)return r.error;return o.games.length?G.upsert(o.games.map(grow)):{error:null};})
@@ -126,7 +137,7 @@
   function isNet(e){return !e.code||/fetch|network|load failed|timed? ?out|offline/i.test(String(e.message||""));}
   /* Sends waiting changes in order. Stops on a network error and retries later. */
   function flush(){
-    if(flushing||!sb||!out.length)return;
+    if(flushing||!sb||!hub||!me||!out.length)return;
     flushing=true;
     send(out[0]).then(function(e){
       flushing=false;
@@ -136,7 +147,7 @@
       if(e&&e.code==="42703"&&hasCol){noColorCol();flush();return;}
       var o=out.shift();saveOut();
       if(e){dbErr=String(e.code||"");setSync("A change was refused by the database ("+(e.message||e.code)+").");needFetch=true;}
-      else{apply(o,base);if(o.old)OLD_KEYS.forEach(function(k){try{localStorage.removeItem(k);}catch(x){}});}
+      else apply(o,base);
       if(out.length)flush();
       else if(needFetch)fetchAll();
       status();
@@ -150,12 +161,12 @@
   var offline=false, netDown=false;
   /* Loads both tables. Skipped while changes are being sent, then done after. */
   function fetchAll(){
-    if(!sb)return;
+    if(!sb||!hub||!me)return;
     if(flushing||out.length){needFetch=true;flush();return;}
     needFetch=false;
     Promise.all([
-      sb.from("players").select(hasCol?"id,name,wins,t,color":"id,name,wins,t").eq("club",club),
-      sb.from("games").select("id,p1,p2,n1,n2,a,b,t").eq("club",club).order("t",{ascending:false})
+      sb.from("players").select(hasCol?"id,name,wins,t,color":"id,name,wins,t").eq("hub_id",hub),
+      sb.from("games").select("id,p1,p2,n1,n2,a,b,t").eq("hub_id",hub).order("t",{ascending:false})
     ]).then(function(r){
       var e=r[0].error||r[1].error;
       if(e)throw e;
@@ -168,9 +179,9 @@
       Object.keys(nb.players).forEach(function(id){if(!nb.players[id].color&&crs[id])nb.players[id].color=crs[id];});
       /* Once the players.color column exists, colors stored as hidden rows move into it. */
       if(hasCol)Object.keys(crs).forEach(function(id){mv.push([id,nb.players[id]?nb.players[id].color:""]);});
-      base=nb;lset("ppcache",JSON.stringify({club:club,players:nb.players,games:nb.games}));
+      base=nb;lset(K("ppcache"),JSON.stringify({players:nb.players,games:nb.games}));
       dbState="ready";offline=false;dbErr="";
-      rebuild();status();seed();upColors();
+      rebuild();status();upColors();
       mv.forEach(function(x){act({k:"mvc",id:x[0],color:x[1]});});
     }).catch(function(e){
       if(e&&e.code==="42703"&&hasCol){noColorCol();fetchAll();return;}
@@ -180,75 +191,200 @@
       else status();
     });
   }
-  /* Data saved on this phone by older versions (ppdb, or the name-based
-     pprec/pplog/ppnames). Uploaded once, merged by name, then removed. */
-  var OLD_KEYS=["ppdb","pprec","pplog","ppnames"];
-  function readOld(){
-    var o={players:{},games:[]}, d=lj("ppdb",null);
-    if(d&&d.players&&typeof d.players==="object"){
-      Object.keys(d.players).forEach(function(id){var p=d.players[id];if(p&&p.name)o.players[id]={name:String(p.name).trim().slice(0,14),wins:+p.wins||0,t:+p.t||Date.now()};});
-      if(Array.isArray(d.games))o.games=d.games.filter(function(g){return g&&g.id&&g.p1&&g.p2;});
-    }else{
-      var rec=lj("pprec",{})||{}, log=lj("pplog",[]), nm=lj("ppnames",null), byName={}, now=Date.now(), n=0;
-      var add=function(x){x=String(x||"").trim().slice(0,14);if(!x)return null;var k=x.toLowerCase();if(byName[k])return byName[k];var id=uid()+(n++);o.players[id]={name:x,wins:0,t:now+n};byName[k]=id;return id;};
-      if(Array.isArray(nm))o.sel=[add(nm[0]),add(nm[1])];
-      Object.keys(rec).forEach(function(x){var id=add(x);if(id)o.players[id].wins+=(+rec[x]||0);});
-      if(Array.isArray(log))log.forEach(function(g,i){var p1=add(g.n1),p2=add(g.n2);if(!p1||!p2)return;o.games.push({id:uid()+"g"+i,p1:p1,p2:p2,n1:o.players[p1].name,n2:o.players[p2].name,a:+g.a||0,b:+g.b||0,t:now-i});});
+  /* ---------- Accounts and hubs ----------
+     Sign-in is Supabase Auth: a one-time code sent by email, or Apple / Google (cfg.providers).
+     The session is kept by supabase-js in localStorage and refreshed by it. Each user belongs to
+     hubs (playing groups); the database lets them see only their hubs' players and games.
+     Switching hub reloads the page, so every per-hub variable starts clean. */
+  var me=null, prof={name:""}, hubs=lj("pphubs",[]), people=[], myRole="", dataOn=false;
+  if(!Array.isArray(hubs))hubs=[];
+  var AUTH_KEY="sb-"+cfg.url.replace(/^https:\/\//,"").split(".")[0]+"-auth-token";
+  function hasSession(){return !!lget(AUTH_KEY);}
+  function curHub(){for(var i=0;i<hubs.length;i++)if(hubs[i].id===hub)return hubs[i];return null;}
+  function hubName(){var h=curHub();return h?h.name:"";}
+  function isOwner(){return myRole==="owner";}
+  /* An invite link is <app>#join=<code>: the code stays in the fragment, so it never reaches a server log. */
+  (function(){
+    var m=/(?:^#|&)join=([A-Za-z0-9_-]{16,64})/.exec(location.hash||"");
+    if(m){lset("ppjoin",JSON.stringify({c:m[1],t:Date.now()}));try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}}
+  })();
+  function joinCode(v){var m=/join=([A-Za-z0-9_-]{16,64})/.exec(v||"")||/^\s*([A-Za-z0-9_-]{16,64})\s*$/.exec(v||"");return m?m[1]:"";}
+  /* After sign-in the URL may carry ?code= (Apple / Google) or #error=…: tidy it away. */
+  function cleanUrl(){
+    if(/[?&](code|error)=/.test(location.search)||/(^#|&)(error|access_token)=/.test(location.hash)){
+      try{history.replaceState(null,"",location.pathname);}catch(e){}
     }
-    return Object.keys(o.players).length?o:null;
   }
-  /* After the first load from the server: bring over old on-phone data, or start an empty club. */
-  function seed(){
-    if(seeded)return;
-    seeded=true;
-    var old=readOld();
-    if(old){
-      var byName={}, map={}, op={k:"bulk",players:[],games:[],wins:[],old:true};
-      Object.keys(DB.players).forEach(function(id){byName[String(DB.players[id].name).toLowerCase()]=id;});
-      Object.keys(old.players).forEach(function(id){
-        var p=old.players[id], hit=byName[p.name.toLowerCase()];
-        if(hit){map[id]=hit;if(p.wins)op.wins.push([hit,p.wins]);}
-        else{map[id]=id;byName[p.name.toLowerCase()]=id;op.players.push({id:id,name:p.name,wins:p.wins||0,t:p.t||Date.now()});}
-      });
-      old.games.forEach(function(g){
-        if(!map[g.p1]||!map[g.p2])return;
-        op.games.push({id:g.id,p1:map[g.p1],p2:map[g.p2],n1:String(g.n1||""),n2:String(g.n2||""),a:+g.a||0,b:+g.b||0,t:+g.t||0});
-      });
-      var os=old.sel||savedSel;
-      act(op);
-      /* Keep the players this phone had selected. */
-      if(os&&(map[os[0]]||map[os[1]])){var ns=[map[os[0]]||sel[0],map[os[1]]||sel[1]];if(ns[0]!==ns[1]&&DB.players[ns[0]]&&DB.players[ns[1]]){sel=ns;saveSel();render();}}
-    }else if(!Object.keys(DB.players).length){
-      api.addPlayer("Player 1");api.addPlayer("Player 2");
-    }
+  /* Opens another hub (or none: the app then asks to create or join one). */
+  function goHub(id){
+    lset("pphub",id||"");
+    try{sessionStorage.setItem("ppquick","1");}catch(e){}
+    location.reload();
+  }
+  /* Everything this phone kept for the signed-in user (phone settings such as theme and voice stay). */
+  function wipeLocal(){
+    var ks=[];
+    try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^pp(cache|out|sel|game):/.test(k)||k==="pphub"||k==="pphubs"||k==="ppjoin")ks.push(k);}}catch(e){}
+    ks.forEach(function(k){try{localStorage.removeItem(k);}catch(e){}});
   }
   function startDb(){
-    /* Show the offline copy at once, if this phone has one for this club. */
-    var c=lj("ppcache",null);
-    if(c&&c.club===club&&c.players){base={players:c.players,games:Array.isArray(c.games)?c.games:[]};dbState="ready";offline=true;rebuild();status();}
+    /* Show the offline copy at once, if this phone has one for this hub and is signed in. */
+    var c=hub&&hasSession()?lj(K("ppcache"),null):null;
+    if(c&&c.players){base={players:c.players,games:Array.isArray(c.games)?c.games:[]};dbState="ready";offline=true;rebuild();status();}
     else if(out.length){rebuild();}
+    hubUi();
     var sc=document.createElement("script");
-    sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js";
+    /* supabase-js 2.119.2, served from this site (no third-party script; see lib/README.md). */
+    sc.src="lib/supabase.js";
     sc.onload=function(){
-      try{sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:false,autoRefreshToken:false}});}
+      try{sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce",storageKey:AUTH_KEY}});}
       catch(e){dbErr="client";if(dbState!=="ready"){dbState="error";render();}setSync("Can't start the database client.");return;}
-      var kick=null;
-      function soon(){clearTimeout(kick);kick=setTimeout(fetchAll,300);}
-      try{
-        sb.channel("pp-"+club)
-          .on("postgres_changes",{event:"*",schema:"public",table:"players"},soon)
-          .on("postgres_changes",{event:"*",schema:"public",table:"games"},soon)
-          .subscribe();
-      }catch(e){}
-      flush();fetchAll();
+      sb.auth.onAuthStateChange(function(ev){
+        /* Signed out here or in another tab, or the session could not be renewed. */
+        if(ev==="SIGNED_OUT"&&me){me=null;wipeLocal();goHub("");}
+      });
+      sb.auth.getSession().then(function(r){
+        cleanUrl();
+        var ses=r&&r.data&&r.data.session;
+        if(!ses){showAuth(r&&r.error?authErr(r.error):"");return;}
+        signedIn(ses.user);
+      },function(){cleanUrl();if(hasSession()&&hub){offline=true;status();}else showAuth("No connection. Try again when you're online.");});
     };
-    sc.onerror=function(){dbErr="offline";offline=true;if(dbState!=="ready"){dbState="error";render();setSync("Can't reach the database.");}else status();};
+    sc.onerror=function(){dbErr="offline";offline=true;if(dbState!=="ready"){dbState="error";render();setSync("Can't reach the database.");}else status();if(!hasSession())showAuth("No connection. Try again when you're online.");};
     document.head.appendChild(sc);
     /* Live updates can drop; also check every 20 seconds and when coming back. */
     setInterval(function(){if(document.visibilityState==="visible"){flush();fetchAll();}},20000);
-    window.addEventListener("online",function(){flush();fetchAll();});
+    window.addEventListener("online",function(){flush();fetchAll();if(me&&!dataOn)loadHubs();});
     document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){flush();fetchAll();}});
   }
+  function signedIn(u){
+    me=u;
+    hide("auth");
+    loadHubs();
+  }
+  /* The user's hubs and name. Picks the hub to show; with none, asks to create or join one. */
+  function loadHubs(){
+    return Promise.all([sb.rpc("my_hubs"),sb.from("profiles").select("name").eq("id",me.id).maybeSingle()]).then(function(r){
+      if(r[0].error)throw r[0].error;
+      hubs=(r[0].data||[]).map(function(h){return {id:h.id,name:String(h.name),role:h.role,members:+h.members||1,player_id:h.player_id||null};});
+      lset("pphubs",JSON.stringify(hubs));
+      prof.name=r[1]&&r[1].data&&r[1].data.name?String(r[1].data.name):"";
+      var cur=curHub();
+      if(!cur){
+        if(hub){wipeHub(hub);}
+        if(hubs.length){goHub(hubs[0].id);return;}
+        hub="";lset("pphub","");dbState="nohub";render();hubUi();openHub();checkJoin();return;
+      }
+      myRole=cur.role;hubUi();startData();loadPeople();checkJoin();
+    }).catch(function(e){
+      /* Offline: carry on with this phone's copy of the hub. */
+      if(hub&&isNet(e)){offline=true;status();startData();return;}
+      setSync("Can't load your hubs ("+(e&&(e.message||e.code)||"error")+").");
+      if(!hub){dbState="error";dbErr=e&&e.code?String(e.code):"";render();}
+    });
+  }
+  function wipeHub(id){["ppcache","ppout","ppsel","ppgame"].forEach(function(k){try{localStorage.removeItem(k+":"+id);}catch(e){}});}
+  function startData(){
+    if(dataOn||!hub)return;
+    dataOn=true;
+    var kick=null;
+    function soon(){clearTimeout(kick);kick=setTimeout(fetchAll,300);}
+    try{
+      var f="hub_id=eq."+hub;
+      sb.channel("pp-"+hub)
+        .on("postgres_changes",{event:"*",schema:"public",table:"players",filter:f},soon)
+        .on("postgres_changes",{event:"*",schema:"public",table:"games",filter:f},soon)
+        .subscribe();
+    }catch(e){}
+    flush();fetchAll();
+  }
+  /* Members of the current hub (names, roles, which player each one is). */
+  function loadPeople(){
+    if(!sb||!hub||!me)return;
+    sb.rpc("hub_people",{h:hub}).then(function(r){
+      if(r.error)return;
+      people=(r.data||[]).map(function(x){return {id:x.user_id,name:String(x.name||"Player"),role:x.role,pid:x.player_id||null,me:!!x.me};});
+      people.forEach(function(x){if(x.me)myRole=x.role;});
+      if(!$("hubP").hidden)renderHub();
+      if(!$("stats").hidden&&tab==="players")renderStats();
+      if(!$("settings").hidden)syncSettings();
+    });
+  }
+  function personOf(pid){for(var i=0;i<people.length;i++)if(people[i].pid===pid)return people[i];return null;}
+  /* Hub name in the menu and on the New match screen. */
+  function hubUi(){
+    var n=hubName();
+    $("mHubN").textContent=n||"None yet";
+    $("setupHub").textContent=n?n:"";
+    $("setupHub").hidden=!n;
+    $("setupHub").setAttribute("aria-label","Hub: "+n+". Change hub");
+  }
+
+  /* ---------- Sign-in screen ---------- */
+  var aEmail="", aNext=0, aBusy=false;
+  function aMsg(t,good){var m=$("aMsg");m.textContent=t||"";m.classList.toggle("good",!!good);}
+  function aStep(n){$("aStep1").hidden=n!==1;$("aStep2").hidden=n!==2;}
+  function showAuth(msg){
+    var ap=cfg.providers.indexOf("apple")>-1, gg=cfg.providers.indexOf("google")>-1;
+    $("aApple").hidden=!ap;$("aGoogle").hidden=!gg;$("aOr").hidden=!(ap||gg);
+    var j=lj("ppjoin",null);
+    $("authLead").textContent=j?"You have an invite. Sign in to join the hub.":"Sign in to keep score with your groups.";
+    aStep(1);aMsg(msg||"");
+    show("auth","#aEmail");
+  }
+  /* Plain words for the errors people can act on. */
+  function authErr(e){
+    var m=String(e&&e.message||""), st=e&&e.status;
+    if(st===429||/rate limit|too many/i.test(m))return "Too many tries. Wait a minute, then try again.";
+    if(/not authorized|not allowed/i.test(m))return "Email sign-in isn't open for this address yet.";
+    if(/expired|invalid|otp/i.test(m))return "That code is wrong or has expired. Check it, or send a new one.";
+    if(/fetch|network|load failed|offline/i.test(m)||!st&&!m)return "No connection. Try again when you're online.";
+    if(/provider is not enabled|unsupported provider/i.test(m))return "That sign-in option isn't set up yet. Use your email.";
+    return m||"Something went wrong. Try again.";
+  }
+  function aLock(on){aBusy=on;["aSend","aVerify","aResend","aApple","aGoogle"].forEach(function(id){$(id).disabled=on;});}
+  function sendCode(email){
+    if(!sb){aMsg("No connection. Try again when you're online.");return;}
+    if(Date.now()<aNext){aMsg("You can ask for a new code in "+Math.ceil((aNext-Date.now())/1000)+" s.");return;}
+    aLock(true);aMsg("Sending…",true);
+    sb.auth.signInWithOtp({email:email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}}).then(function(r){
+      aLock(false);
+      if(r.error){aMsg(authErr(r.error));return;}
+      aEmail=email;aNext=Date.now()+60000;
+      $("aTo").textContent=email;$("aCode").value="";aStep(2);
+      aMsg("Code sent. It can take a minute to arrive; check spam too.",true);
+      try{$("aCode").focus();}catch(x){}
+    },function(e){aLock(false);aMsg(authErr(e));});
+  }
+  $("aEmailF").addEventListener("submit",function(e){
+    e.preventDefault();if(aBusy)return;
+    var v=$("aEmail").value.trim().toLowerCase();
+    if(!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(v)){aMsg("Enter a full email address, like you@example.com.");return;}
+    sendCode(v);
+  });
+  $("aStep2").addEventListener("submit",function(e){
+    e.preventDefault();if(aBusy)return;
+    var c=$("aCode").value.replace(/\D/g,"");
+    if(c.length<6){aMsg("Enter the code from the email.");return;}
+    aLock(true);aMsg("Checking…",true);
+    sb.auth.verifyOtp({email:aEmail,token:c,type:"email"}).then(function(r){
+      aLock(false);
+      if(r.error||!r.data||!r.data.user){aMsg(authErr(r.error||{message:"invalid"}));return;}
+      aMsg("");signedIn(r.data.user);
+    },function(x){aLock(false);aMsg(authErr(x));});
+  });
+  $("aCode").addEventListener("input",function(){var v=this.value.replace(/\D/g,"");if(v!==this.value)this.value=v;});
+  $("aBack").addEventListener("click",function(){aStep(1);aMsg("");try{$("aEmail").focus();}catch(e){}});
+  $("aResend").addEventListener("click",function(){if(!aBusy&&aEmail)sendCode(aEmail);});
+  ["apple","google"].forEach(function(p){
+    $(p==="apple"?"aApple":"aGoogle").addEventListener("click",function(){
+      if(!sb||aBusy){aMsg("No connection. Try again when you're online.");return;}
+      aLock(true);
+      sb.auth.signInWithOAuth({provider:p,options:{redirectTo:location.origin+location.pathname}}).then(function(r){
+        if(r.error){aLock(false);aMsg(authErr(r.error));}
+      },function(e){aLock(false);aMsg(authErr(e));});
+    });
+  });
   function pl(byAge){
     return Object.keys(DB.players).map(function(id){var p=DB.players[id];return {id:id,name:String(p.name),wins:p.wins||0,t:p.t||0};})
       .sort(byAge?function(x,y){return x.t-y.t||x.id.localeCompare(y.id);}:function(x,y){return x.name.localeCompare(y.name);});
@@ -321,7 +457,7 @@
     });
     return r;
   }
-  function saveSel(){lset("ppsel",JSON.stringify(sel));}
+  function saveSel(){if(hub)lset(K("ppsel"),JSON.stringify(sel));}
   function validateSel(){
     var ids=pl(true).map(function(p){return p.id;});
     if(!ids.length)return;
@@ -377,10 +513,10 @@
     var k=JSON.stringify([S,M,hist,sel,set.pts,set.every,set.bo]);
     if(k===gameKey)return;
     gameKey=k;
-    lset("ppgame",JSON.stringify({S:S,M:M,hist:hist,sel:sel,pts:set.pts,every:set.every,bo:set.bo,t:Date.now()}));
+    if(hub)lset(K("ppgame"),JSON.stringify({S:S,M:M,hist:hist,sel:sel,pts:set.pts,every:set.every,bo:set.bo,t:Date.now()}));
   }
   function loadGame(){
-    var g=lj("ppgame",null);
+    var g=hub?lj(K("ppgame"),null):null;
     if(!g||!g.S||!g.M||!Array.isArray(g.M.w)||!Array.isArray(g.sel)||!(Date.now()-g.t<12*3600e3))return false;
     if(!(g.S.a+g.S.b>0||g.M.w[0]+g.M.w[1]>0))return false;
     if(g.sel[0]!==sel[0]||g.sel[1]!==sel[1])return false;
@@ -768,7 +904,7 @@
   /* ---------- Overlays: shared open/close ---------- */
   /* Everything behind the open sheet or screen is inert, so Tab and screen
      readers stay inside it. The topmost one wins: panels, picker, then screens. */
-  var LAYERS=["settings","stats","picker","menu","setup","over"];
+  var LAYERS=["auth","hubP","settings","stats","picker","menu","setup","over"];
   function syncInert(){
     var top=null;
     for(var i=0;i<LAYERS.length;i++)if(!$(LAYERS[i]).hidden){top=LAYERS[i];break;}
@@ -803,7 +939,9 @@
   document.querySelectorAll("[data-close]").forEach(function(b){b.addEventListener("click",function(){hide(b.closest(".panel").id);});});
   document.addEventListener("keydown",function(e){
     if(e.key!=="Escape")return;
-    if(!$("settings").hidden)hide("settings");
+    if(!$("auth").hidden)return;
+    if(!$("hubP").hidden)closeHub();
+    else if(!$("settings").hidden)hide("settings");
     else if(!$("stats").hidden)hide("stats");
     else if(!$("picker").hidden)closePicker();
     else if(!$("menu").hidden)closeMenu();
@@ -1220,6 +1358,7 @@
     if(DB.games.length>150)body.appendChild(el("div","cap","Showing the latest 150 of "+DB.games.length+" games."));
   }
   function pNote(t){pnote=t;var n=$("pnote");if(n)n.textContent=t;clearTimeout(pnoteT);pnoteT=setTimeout(function(){pnote="";var m=$("pnote");if(m)m.textContent="";},3000);}
+  var pInv=null;
   function renderPlayers(body){
     var f=el("form","addrow");f.setAttribute("autocomplete","off");
     var inp=el("input");inp.id="newp";inp.maxLength=14;inp.placeholder="New player name";inp.setAttribute("aria-label","New player name");inp.setAttribute("enterkeyhint","done");
@@ -1254,17 +1393,41 @@
       });
       mid.appendChild(ni);
       var n=rc.w+rc.l;
-      mid.appendChild(el("div","meta",n+(n===1?" game":" games")+" · "+p.wins+(p.wins===1?" win":" wins")));
+      var who=personOf(p.id);
+      mid.appendChild(el("div","meta",n+(n===1?" game":" games")+" · "+p.wins+(p.wins===1?" win":" wins")+(who?" · "+(who.me?"you":who.name):"")));
       var del=el("button","btn soft","Delete");del.type="button";
       var playing=lk&&(p.id===sel[0]||p.id===sel[1]);
-      if(ps.length<=2||playing){del.disabled=true;del.title=playing?"Playing now":"Keep at least two players";}
+      if(ps.length<=2||playing||who){del.disabled=true;del.title=who?"Has an account in this hub":playing?"Playing now":"Keep at least two players";}
+      /* Players without an account can be invited: the person who opens the link becomes this player. */
+      var inv=null;
+      if(!who&&me&&people.length){
+        inv=el("button","btn soft","Invite");inv.type="button";inv.setAttribute("aria-label","Invite "+p.name+" to join the hub");
+        inv.addEventListener("click",function(){
+          if(!sb){pNote("No connection. Try again when you're online.");return;}
+          inv.disabled=true;
+          sb.rpc("create_invite",{h:hub,p_player:p.id}).then(function(r){
+            inv.disabled=false;
+            if(r.error){pNote(rpcErr(r.error));return;}
+            pInv={id:p.id,link:inviteLink(r.data)};renderStats();
+          },function(e){inv.disabled=false;pNote(rpcErr(e));});
+        });
+      }
       confirm2(del,"Delete",function(){api.remove(p.id);pNote("Deleted "+p.name+".");});
       /* The avatar shows the player's color; tapping it opens the colors. */
       var cb=el("button","avb");cb.type="button";cb.appendChild(av(p.name,null,pcolor(p.id)||"black"));
       cb.setAttribute("aria-label","Color of "+p.name+": "+(pcolor(p.id)||"none")+". Change");cb.setAttribute("aria-expanded",String(colOpen===p.id));
       cb.addEventListener("click",function(){colOpen=colOpen===p.id?null:p.id;renderStats();});
-      r.appendChild(cb);r.appendChild(mid);r.appendChild(del);
+      r.appendChild(cb);r.appendChild(mid);if(inv)r.appendChild(inv);r.appendChild(del);
       card.appendChild(r);
+      if(pInv&&pInv.id===p.id&&!who){
+        var lb=el("div","row linkbox pinv"), li=el("input");li.readOnly=true;li.value=pInv.link;li.setAttribute("aria-label","Invite link for "+p.name);
+        var cp=el("button","btn soft","Copy");cp.type="button";
+        cp.addEventListener("click",function(){copyText(li,function(ok){pNote(ok?"Link copied. It works once, for 7 days.":"Select the link and copy it.");});});
+        lb.appendChild(li);lb.appendChild(cp);
+        if(navigator.share){var sh=el("button","btn soft","Share");sh.type="button";sh.addEventListener("click",function(){shareLink(li.value,"Join “"+hubName()+"” as "+p.name);});lb.appendChild(sh);}
+        card.appendChild(lb);
+        card.appendChild(el("div","cap","Whoever opens this link and signs in plays as "+p.name+". It works once, for 7 days."));
+      }
       if(colOpen===p.id){
         var cr=el("div","colrow");
         cr.appendChild(swatches(pcolor(p.id),function(c){setColor(p.id,c);pNote(p.name+" plays in "+c+".");}));
@@ -1274,6 +1437,198 @@
     body.appendChild(card);
     body.appendChild(el("div","cap","Tap a name to rename, a circle to change the color. Deleted players keep their name in past games."));
   }
+
+  /* ---------- Hub panel: this hub, your hubs, account ---------- */
+  var hubBusy=false;
+  function hNote(t){$("hubNote").textContent=t||"";}
+  function rpcErr(e){
+    var m=String(e&&e.message||"");
+    if(isNet(e||{}))return "No connection. Try again when you're online.";
+    return m||"Something went wrong.";
+  }
+  /* Runs a database call from the panel: one at a time, errors shown in the panel. */
+  function hubCall(name,args,done){
+    if(hubBusy)return;
+    if(!sb||!me){hNote("No connection. Try again when you're online.");return;}
+    hubBusy=true;hNote("");
+    sb.rpc(name,args).then(function(r){
+      hubBusy=false;
+      if(r.error){hNote(rpcErr(r.error));return;}
+      done(r.data);
+    },function(e){hubBusy=false;hNote(rpcErr(e));});
+  }
+  function openHub(){
+    renderHub();
+    show("hubP",hub?"#hubX":(prof.name?"#newHub":"#firstName"));
+    $("hubP").scrollTop=0;
+    if(hub)loadPeople();
+  }
+  function closeHub(){if(hub)hide("hubP");}
+  $("hubX").addEventListener("click",closeHub);
+  $("mHub").addEventListener("click",function(){closeMenu();openHub();});
+  $("setupHub").addEventListener("click",openHub);
+  function renderHub(){
+    var first=!hub, cur=curHub();
+    $("hubX").hidden=first;
+    $("hubT").textContent=first?"Welcome":"Hubs";
+    $("hubCur").hidden=first;
+    $("hubLead").hidden=!first;
+    $("nameGrp").hidden=!!prof.name;
+    if(!$("nameGrp").hidden&&!$("firstName").value)$("firstName").value="";
+    $("listT").textContent=hubs.length?"Your hubs":"Start a hub, or join one";
+    $("hubList").hidden=!hubs.length;
+    /* This hub */
+    if(cur){
+      var hn=$("hubName");
+      if(document.activeElement!==hn)hn.value=cur.name;
+      hn.readOnly=!isOwner();hn.setAttribute("aria-label",isOwner()?"Hub name (tap to rename)":"Hub name");
+      $("hubRole").textContent=isOwner()?"Owner":"Member";
+      $("delHubRow").hidden=!isOwner();
+      var mine=null;people.forEach(function(x){if(x.me)mine=x.pid;});
+      var ms=$("meSel");ms.innerHTML="";
+      var o0=el("option",null,"Nobody (just watching)");o0.value="";ms.appendChild(o0);
+      pl().forEach(function(p){
+        var who=personOf(p.id);
+        if(who&&!who.me)return;
+        var o=el("option",null,p.name);o.value=p.id;ms.appendChild(o);
+      });
+      ms.value=mine&&DB.players[mine]?mine:"";
+      $("meName").textContent=mine&&DB.players[mine]?DB.players[mine].name:"Nobody";
+      /* Members */
+      var ml=$("memList");ml.innerHTML="";
+      if(!people.length)ml.appendChild(el("div","empty",online()?"Loading members…":"Members show when you're online."));
+      people.forEach(function(x){
+        var r=el("div","row mem"), p=x.pid&&DB.players[x.pid];
+        r.appendChild(av(x.name,null,p?(pcolor(x.pid)||"black"):"black"));
+        var t=el("span","t2",x.name+(x.me?" (you)":""));
+        t.appendChild(el("small",null,(x.role==="owner"?"Owner":"Member")+(p?" · plays as "+p.name:"")));
+        r.appendChild(t);
+        if(isOwner()&&!x.me){
+          var pr=el("button","btn soft",x.role==="owner"?"Member":"Owner");pr.type="button";
+          pr.setAttribute("aria-label",x.role==="owner"?"Make "+x.name+" a member":"Make "+x.name+" an owner");
+          confirm2(pr,pr.textContent,function(){hubCall("set_role",{h:hub,u:x.id,p_role:x.role==="owner"?"member":"owner"},function(){hNote(x.name+" is now "+(x.role==="owner"?"a member.":"an owner."));loadPeople();});});
+          var rm=el("button","btn soft","Remove");rm.type="button";rm.setAttribute("aria-label","Remove "+x.name+" from the hub");
+          confirm2(rm,"Remove",function(){hubCall("remove_member",{h:hub,u:x.id},function(){hNote(x.name+" was removed.");loadPeople();});});
+          r.appendChild(pr);r.appendChild(rm);
+        }
+        ml.appendChild(r);
+      });
+      var owners=people.filter(function(x){return x.role==="owner";}).length;
+      $("leaveH").textContent=people.length<=1?"You're the only member: the hub and its games are deleted":
+        (isOwner()&&owners<=1?"The longest-standing member becomes the owner":"You can join again with a new invite");
+    }
+    /* Your hubs */
+    var hl=$("hubList");hl.innerHTML="";
+    hubs.forEach(function(h){
+      var b=el("button","row hubi"+(h.id===hub?" on":""));b.type="button";
+      b.appendChild(av(h.name,null,"black"));
+      var t=el("span","t2",h.name);t.appendChild(el("small",null,(h.role==="owner"?"Owner":"Member")+" · "+h.members+(h.members===1?" member":" members")));
+      b.appendChild(t);
+      if(h.id===hub){var ck=el("span","ck");ck.innerHTML=CHECK;b.appendChild(ck);b.setAttribute("aria-current","true");}
+      b.addEventListener("click",function(){if(h.id!==hub)goHub(h.id);else closeHub();});
+      hl.appendChild(b);
+    });
+    /* Account */
+    if(me){
+      if(document.activeElement!==$("myName"))$("myName").value=prof.name;
+      $("myEmail").textContent=me.email||(me.app_metadata&&me.app_metadata.provider?"with "+capw(me.app_metadata.provider):"");
+    }
+    var j=lj("ppjoin",null);if(!j)$("hubInv").hidden=true;
+  }
+  /* Name first (once per account): it labels the user for their hubmates and names their player. */
+  function needName(then){
+    if(prof.name){then();return;}
+    var v=$("firstName").value.trim();
+    if(!v){hNote("Type your name first.");try{$("firstName").focus();}catch(e){}return;}
+    hubCall("set_my_name",{p_name:v},function(){prof.name=v;then();});
+  }
+  $("newHubF").addEventListener("submit",function(e){
+    e.preventDefault();
+    var n=$("newHub").value.trim();
+    if(!n){hNote("Give the hub a name, like Office or Family.");$("newHub").focus();return;}
+    needName(function(){hubCall("create_hub",{p_name:n,p_player:prof.name.slice(0,14)},function(id){goHub(id);});});
+  });
+  function doJoin(code){
+    needName(function(){hubCall("join_hub",{code:code},function(id){try{localStorage.removeItem("ppjoin");}catch(x){}goHub(id);});});
+  }
+  $("joinF").addEventListener("submit",function(e){
+    e.preventDefault();
+    var c=joinCode($("joinCode").value);
+    if(!c){hNote("Paste the whole invite link you were sent.");return;}
+    doJoin(c);
+  });
+  /* A pending invite (opened from a link): show what it is for, then Join or Not now. */
+  function checkJoin(){
+    var j=lj("ppjoin",null);
+    if(!j||!j.c)return;
+    if(Date.now()-(+j.t||0)>864e5){try{localStorage.removeItem("ppjoin");}catch(e){}return;}
+    sb.rpc("invite_info",{code:j.c}).then(function(r){
+      if(r.error)return;
+      var d=r.data;
+      if(!d){try{localStorage.removeItem("ppjoin");}catch(e){}openHub();hNote("That invite has expired or was already used. Ask for a new one.");return;}
+      if(d.member){try{localStorage.removeItem("ppjoin");}catch(e){}if(d.hub_id!==hub)goHub(d.hub_id);return;}
+      $("invHub").textContent=String(d.hub||"");
+      $("invAs").textContent=d.player?"as "+d.player:"";
+      $("hubInv").hidden=false;
+      openHub();
+    });
+  }
+  $("invJoin").addEventListener("click",function(){var j=lj("ppjoin",null);if(j&&j.c)doJoin(j.c);});
+  $("invNo").addEventListener("click",function(){try{localStorage.removeItem("ppjoin");}catch(e){}$("hubInv").hidden=true;hNote("");});
+  $("hubNameF").addEventListener("submit",function(e){e.preventDefault();$("hubName").blur();});
+  $("hubName").addEventListener("change",function(){
+    var v=this.value.trim(), cur=curHub();
+    if(!cur||!isOwner())return;
+    if(!v){this.value=cur.name;return;}
+    hubCall("rename_hub",{h:hub,p_name:v},function(){cur.name=v;lset("pphubs",JSON.stringify(hubs));hubUi();renderHub();hNote("Renamed to "+v+".");});
+  });
+  /* Invite links: made on tap, then copied or shared with a second tap (iPhone needs a fresh tap for both). */
+  function inviteLink(code){return location.origin+location.pathname+"#join="+code;}
+  function copyText(inp,done){
+    var v=inp.value;
+    function fallback(){try{inp.focus();inp.select();inp.setSelectionRange(0,v.length);document.execCommand("copy");done(true);}catch(e){done(false);}}
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(function(){done(true);},fallback);
+    else fallback();
+  }
+  function shareLink(url,title){if(navigator.share)navigator.share({title:"What’s the Score?",text:title,url:url}).catch(function(){});}
+  $("invBtn").addEventListener("click",function(){
+    hubCall("create_invite",{h:hub,p_player:null},function(code){
+      $("invLink").value=inviteLink(code);$("invBox").hidden=false;$("invShare").hidden=!navigator.share;
+      hNote("Anyone with this link can join "+hubName()+" for 7 days (up to 25 people). Send it only to people you know.");
+    });
+  });
+  $("invCopy").addEventListener("click",function(){copyText($("invLink"),function(ok){hNote(ok?"Link copied.":"Select the link and copy it.");});});
+  $("invShare").addEventListener("click",function(){shareLink($("invLink").value,"Join “"+hubName()+"” to keep score with us");});
+  $("meSel").addEventListener("change",function(){
+    var v=this.value||null;
+    hubCall("link_player",{h:hub,p_player:v},function(){hNote(v?"You play as "+DB.players[v].name+".":"You're not linked to a player.");loadPeople();});
+  });
+  $("wkBtn").addEventListener("click",function(){
+    hubCall("widget_key",{h:hub},function(k){
+      $("wkKey").value=k;$("wkBox").hidden=false;$("wkBtn").textContent="New key";
+      $("wkH").textContent="Paste it as the widget's Parameter. A new key stops the old one";
+    });
+  });
+  $("wkCopy").addEventListener("click",function(){copyText($("wkKey"),function(ok){hNote(ok?"Key copied.":"Select the key and copy it.");});});
+  confirm2($("leaveBtn"),"Leave",function(){var h=hub;hubCall("leave_hub",{h:h},function(){wipeHub(h);goHub("");});});
+  confirm2($("delHub"),"Delete",function(){var h=hub;hubCall("delete_hub",{h:h},function(){wipeHub(h);goHub("");});});
+  $("myNameF").addEventListener("submit",function(e){e.preventDefault();$("myName").blur();});
+  $("myName").addEventListener("change",function(){
+    var v=this.value.trim();
+    if(!v){this.value=prof.name;return;}
+    hubCall("set_my_name",{p_name:v},function(){prof.name=v;hNote("Name saved.");loadPeople();});
+  });
+  $("signOut").addEventListener("click",function(){
+    if(!sb)return;
+    var done=function(){me=null;wipeLocal();goHub("");};
+    sb.auth.signOut({scope:"local"}).then(done,done);
+  });
+  confirm2($("delAcct"),"Delete",function(){
+    hubCall("delete_account",{},function(){
+      var done=function(){me=null;wipeLocal();goHub("");};
+      sb.auth.signOut({scope:"local"}).then(done,done);
+    });
+  });
 
   /* ---------- Settings ---------- */
   var mq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):null;
@@ -1307,6 +1662,9 @@
     $("pingRow").hidden=$("oneRow").hidden=$("hearRow").hidden=!canCmd()||!set.cmd;
     $("engRow").hidden=!VS||!set.cmd;$("engh").textContent=engTxt();
     var sy=$("sync");sy.textContent=syncTxt;sy.classList.toggle("ok",syncTxt==="Synced");
+    /* Reset and Clear are for the hub's owners. */
+    var own=isOwner();$("dangerBtn").hidden=!own;
+    if(!own){$("dangerRows").hidden=$("dangerRows2").hidden=true;$("dangerBtn").setAttribute("aria-expanded","false");}
     syncLang();
   }
   document.addEventListener("click",function(e){
@@ -1633,6 +1991,9 @@
   (function(){
     var sp=$("splash");
     if(!sp)return;
+    /* Switching hub reloads the page: no intro then. */
+    var quick=false;try{quick=sessionStorage.getItem("ppquick")==="1";sessionStorage.removeItem("ppquick");}catch(e){}
+    if(quick){sp.parentNode.removeChild(sp);return;}
     var done=false, timers=[];
     function hit(id,pitch){pock(pitch);var n=$(id);flipTo(n,1);n.classList.remove("hit");void n.offsetWidth;n.classList.add("hit");}
     function finish(){if(sp.parentNode)sp.parentNode.removeChild(sp);}
@@ -1661,7 +2022,7 @@
   }
 
   /* ---------- Start ---------- */
-  savedSel=lj("ppsel",null);
+  savedSel=hub?lj(K("ppsel"),null):null;
   if(Array.isArray(savedSel))sel=[savedSel[0]||null,savedSel[1]||null];
   var resumed=loadGame();
   applyTheme();syncVoice();syncLang();

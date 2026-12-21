@@ -41,25 +41,10 @@ code{font:inherit;color:#fbbf24}
   <li>In Scriptable, tap <b>+</b>, paste the code, and name the script <b>What’s the Score</b> (tap the title at the top). Tap <b>Done</b>. Tap the script once to see a preview.</li>
   <li>On the Home Screen, touch and hold an empty spot, tap <b>Edit › Add Widget</b>, choose <b>Scriptable</b>, pick a size and add it.</li>
   <li>Touch and hold the new widget, tap <b>Edit Widget</b>, and set <b>Script</b> to <b>What’s the Score</b>. Leave <b>When Interacting</b> on “Open URL”.</li>
+  <li><b>Add your hub’s key.</b> In the app, open the menu › <b>Hub</b> › iPhone widget › <b>Get key</b>, copy it, and paste it in the widget’s <b>Parameter</b> field (same Edit Widget screen). The key only lets the widget read that hub’s ranking and games; getting a new key turns the old one off.</li>
 </ol>
-<p class="note">The widget refreshes about every 15 minutes (iOS decides exactly when). The Lock Screen works too: customize it, add a Scriptable widget and pick the same script. Playing in another club? Put its name in the widget’s <b>Parameter</b> field.</p>
+<p class="note">The widget refreshes about every 15 minutes (iOS decides exactly when). The Lock Screen works too: customize it, add a Scriptable widget and pick the same script. In several hubs? Add one widget per hub, each with its own key.</p>
 <p class="note">Can’t copy? <a href="whats-the-score.js" style="color:#fbbf24">Open the code</a>, select all, and copy.</p>
-<script>
-(function(){
-  var code=null, b=document.getElementById("copy"), m=document.getElementById("msg");
-  fetch("whats-the-score.js",{cache:"no-cache"}).then(function(r){return r.text();}).then(function(t){code=t;}).catch(function(){});
-  function fallback(t){
-    var a=document.createElement("textarea");a.value=t;a.setAttribute("readonly","");a.style.position="fixed";a.style.opacity="0";
-    document.body.appendChild(a);a.select();a.setSelectionRange(0,t.length);var ok=false;try{ok=document.execCommand("copy");}catch(e){}
-    a.remove();return ok;
-  }
-  b.addEventListener("click",function(){
-    if(!code){m.style.color="#f87171";m.textContent="Still loading. Try again in a second.";return;}
-    var done=function(){m.style.color="#4ade80";m.textContent="Copied. Now paste it in Scriptable.";};
-    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(done,function(){if(fallback(code))done();else{m.style.color="#f87171";m.textContent="Couldn’t copy. Use “Open the code” below.";}});
-    else if(fallback(code))done();
-  });
-})();
-</script>
+<script src="page.js"></script>
 </body>
 </html>

@@ -1,0 +1,21 @@
+/* Runs in <head> before first paint (a file, not inline, so the Content-Security-Policy can forbid inline scripts). */
+/* Apply the saved theme before first paint. */
+try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}
+/* Home Screen app on iPhone: iOS can report a page height shorter than the screen (by the status
+   bar height), leaving a black strip at the bottom. Then the full-screen layers take the screen height. */
+(function(){
+  var r=document.documentElement;
+  function fit(){
+    var sa=navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+    var land=innerWidth>innerHeight, h=land?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height), gap=h-innerHeight;
+    var on=sa&&gap>1&&gap<120;
+    r.classList.toggle("fullh",on);
+    /* Screen corner radius (points) so the gold frame on the court follows the rounded screen. */
+    var H=Math.max(screen.width,screen.height), R={812:39,844:47,852:55,874:62,896:41,926:53,932:55,956:62,440:0}[H];
+    if(R==null)R=H>=800?47:0;
+    r.classList.toggle("app",sa&&R>0);
+    if(sa)r.style.setProperty("--scr-r",R+"px");
+    if(on)r.style.setProperty("--app-h",h+"px");
+  }
+  fit();addEventListener("resize",fit);addEventListener("orientationchange",function(){setTimeout(fit,300);});
+})();

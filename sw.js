@@ -2,25 +2,22 @@
    - App files (page, app.js, app.css, manifest): the saved copy opens at once (no white wait for
      the network at launch) and a fresh copy is fetched in the background, so a new deploy shows
      on the next open. With nothing saved yet, the network is used.
-   - Files that never change (fonts, icons, the pinned supabase-js): saved copy first.
+   - Files that never change (fonts, icons, lib/supabase.js 2.119.2): saved copy first.
    - Database calls (Supabase) and anything else: not touched.
-   Bump VERSION when a fixed file (font, icon, supabase-js version) changes. */
-var VERSION = "wts-2";
-var SHELL = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest"];
+   Bump VERSION when a fixed file (font, icon, lib/supabase.js) changes. */
+var VERSION = "wts-3";
+var SHELL = ["./", "index.html", "app.css", "app.js", "boot.js", "manifest.webmanifest"];
 var FIXED = [
   "fonts/BarlowCondensed-600.woff2", "fonts/BarlowCondensed-700.woff2", "fonts/BarlowCondensed-800.woff2",
   "fonts/Barlow-500.woff2", "fonts/Barlow-600.woff2", "fonts/Barlow-700.woff2",
-  "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"
+  "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "lib/supabase.js"
 ];
 /* Vosk voice engine (test): code saved on first use. Its 40 MB model is kept by the engine itself. */
 var VOSK = ["vosk/vosk.wasm.js", "vosk/vosk.worker.js", "vosk/vosk.wasm"];
-var LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js";
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
-    /* The library comes from another site: saved as is, and a failure here doesn't stop the install. */
-    var lib = fetch(LIB, { mode: "no-cors" }).then(function (r) { return c.put(LIB, r); }).catch(function () {});
-    return Promise.all([c.addAll(SHELL.concat(FIXED)), lib]);
+    return c.addAll(SHELL.concat(FIXED));
   }).then(function () { return self.skipWaiting(); }));
 });
 
@@ -60,7 +57,6 @@ self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") return;
   var url = new URL(req.url);
-  if (url.href === LIB) { e.respondWith(cacheFirst(req)); return; }
   if (url.origin !== self.location.origin) return;
   var path = url.pathname.replace(/^\//, "");
   if (req.mode === "navigate") { e.respondWith(savedThenRefresh(e, req, "index.html")); return; }

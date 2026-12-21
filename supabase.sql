@@ -1,5 +1,6 @@
--- Ping Pong Score: tables, access rules and live updates.
--- Run once in the Supabase SQL Editor.
+-- Ping Pong Score: the first schema (Dec 2026, before accounts). Kept for history.
+-- Superseded by supabase/hubs.sql (accounts, hubs, locked-down access), which drops the club column
+-- and the open "app access" policies below. Do not run this file again.
 create table if not exists public.players (
   id   text primary key,
   club text not null default 'main',

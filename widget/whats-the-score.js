@@ -1,13 +1,14 @@
 // What's the Score? — iPhone widget for the Scriptable app (free, App Store).
 // Shows the ranking and the latest games from the shared database; tap opens the app.
 // Sizes: small, medium, large, and Lock Screen (rectangular, inline, circular).
-// Widget "Parameter" (long-press the widget › Edit Widget): the club name, if it isn't "main".
+// Widget "Parameter" (long-press the widget › Edit Widget): your hub's widget key, from the app's
+// menu › Hub › iPhone widget › Get key. The key only lets the widget read that hub's ranking and games.
 // Install steps: https://pingpong-nine-rho.vercel.app/widget/
 
 const APP = "https://pingpong-nine-rho.vercel.app/";
-const DB = "https://rckddekokaoxlxksnxus.supabase.co/rest/v1/";
+const RPC = "https://rckddekokaoxlxksnxus.supabase.co/rest/v1/rpc/widget_board";
 const KEY = "sb_publishable_WN666Ct3cvnS2ik2VjtFBg_ftEhgHgd"; // publishable key, meant to be public
-const CLUB = ((args.widgetParameter || "main") + "").trim() || "main";
+const WKEY = ((args.widgetParameter || "") + "").trim();
 
 const HEX = { red: "#d7261e", black: "#1b1e24", blue: "#1f5fd1", green: "#12804a",
   purple: "#7a3fd6", orange: "#c2410c", aqua: "#0d7a78", teal: "#0d7a78" };
@@ -15,23 +16,22 @@ const GOLD = new Color("#fbbf24"), BG = new Color("#0b0c0f"), CARD = new Color("
   INK = Color.white(), MUTED = new Color("#9aa3af");
 
 /* ---------- Data (with a saved copy for when there's no network) ---------- */
-async function get(path) {
-  const r = new Request(DB + path);
-  r.headers = { apikey: KEY, Authorization: "Bearer " + KEY };
-  r.timeoutInterval = 10;
-  return await r.loadJSON();
-}
 const fm = FileManager.local();
-const cacheFile = fm.joinPath(fm.cacheDirectory(), "wts-" + CLUB.replace(/\W/g, "_") + ".json");
+/* The saved copy is named after a hash of the key, never the key itself. */
+function tag(s) { let h = 5381; for (const c of s) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h.toString(36); }
+const cacheFile = fm.joinPath(fm.cacheDirectory(), "wts-" + tag(WKEY) + ".json");
 async function load() {
+  if (!WKEY) return { nokey: true };
   try {
-    const c = encodeURIComponent(CLUB);
-    const [players, games] = await Promise.all([
-      get("players?select=id,name,wins,color&club=eq." + c),
-      get("games?select=id,p1,p2,n1,n2,a,b,t&club=eq." + c + "&id=not.like.col-*&order=t.desc&limit=300")
-    ]);
-    if (!Array.isArray(players) || !Array.isArray(games)) throw new Error("bad answer");
-    const d = { players, games, at: Date.now() };
+    const r = new Request(RPC);
+    r.method = "POST";
+    r.headers = { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" };
+    r.body = JSON.stringify({ k: WKEY });
+    r.timeoutInterval = 10;
+    const b = await r.loadJSON();
+    if (b === null) return { badkey: true };
+    if (!b || !Array.isArray(b.players) || !Array.isArray(b.games)) throw new Error("bad answer");
+    const d = { hub: String(b.hub || ""), players: b.players, games: b.games, at: Date.now() };
     fm.writeString(cacheFile, JSON.stringify(d));
     return d;
   } catch (e) {
@@ -195,13 +195,16 @@ w.setPadding(14, 14, 14, 14);
 w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
 const fam = config.widgetFamily || "medium";
 const raw = await load();
-if (!raw) {
+if (!raw || raw.nokey || raw.badkey) {
   header(w); w.addSpacer();
-  txt(w, "Can’t reach the database", 14, "bold");
-  txt(w, "Check the connection", 12, "medium", MUTED);
+  if (!raw) { txt(w, "Can’t reach the database", 14, "bold"); txt(w, "Check the connection", 12, "medium", MUTED); }
+  else {
+    txt(w, raw.nokey ? "Add your widget key" : "This widget key was replaced", 14, "bold");
+    txt(w, "App menu › Hub › iPhone widget › Get key, then paste it as this widget’s Parameter", 11, "medium", MUTED);
+  }
 } else {
   const D = build(raw); D.stale = !!raw.stale;
-  if (!D.rank.length) { header(w); w.addSpacer(); txt(w, "No players yet in “" + CLUB + "”", 13, "bold"); }
+  if (!D.rank.length) { header(w); w.addSpacer(); txt(w, "No players yet in “" + raw.hub + "”", 13, "bold"); }
   else if (fam === "small") small(w, D);
   else if (fam === "large" || fam === "extraLarge") large(w, D);
   else if (fam === "accessoryRectangular") { w.backgroundColor = Color.clear(); w.setPadding(0, 0, 0, 0); lockRect(w, D); }
