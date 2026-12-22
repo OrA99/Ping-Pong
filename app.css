@@ -385,8 +385,10 @@ html.app.swap #s2::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
 .pin{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 /* The title row and its X stay at the top while the panel scrolls. Two shadows in the background
    color cover the strip above it (the panel's top padding), so nothing shows through there. */
-.panel{--pt:max(16px,calc(env(safe-area-inset-top) + 8px))}
-.pin>.hd{position:sticky;top:var(--pt);z-index:3;background:var(--bg);box-shadow:0 -30px 0 var(--bg),0 -60px 0 var(--bg),0 6px 0 var(--bg)}
+.panel{--pt:max(16px,calc(env(safe-area-inset-top) + 8px));padding-top:0}
+/* The panel itself has no top padding (Safari and Chrome place sticky items differently inside a
+   padded scroller): the title row carries it, sticks at the very top and covers the status bar strip. */
+.pin>.hd{position:sticky;top:0;z-index:3;background:var(--bg);padding-top:var(--pt);padding-bottom:6px;margin-bottom:-6px}
 .panel .tabs{top:calc(var(--pt) + 56px)}
 .tabs{display:flex;gap:4px;background:var(--surf);padding:4px;border-radius:14px;position:sticky;top:0;z-index:2;box-shadow:0 -12px 0 var(--bg)}
 .tabs button{flex:1;min-height:44px;border-radius:10px;font:700 16px var(--fd);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center}

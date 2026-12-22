@@ -1139,7 +1139,7 @@
     setupNote(locked()?"Starting a new match ends the current one.":"");
     renderSetup();show("setup","#start");$("setup").scrollTop=0;
   }
-  function closeSetup(){closePicker();hide("setup");su=null;setTimeout(listen,0);}
+  function closeSetup(){closePicker();hide("setup");su=null;listen();}
   function setupOk(){return !!(su&&DB.players[su.sel[0]]&&DB.players[su.sel[1]]&&su.sel[0]!==su.sel[1]);}
   /* Picking the other side's player swaps the two sides. */
   function pickSetup(i,id){
@@ -1253,8 +1253,9 @@
     M=newM();
     var f=su.first;
     closeSetup();
-    if(f==="vol"){startVol();return;}
-    newGame(f,true);
+    /* Start the mic inside this tap (iPhone only lets the mic start from a tap), once the new game exists. */
+    if(f==="vol"){startVol();listen();return;}
+    newGame(f,true);listen();
     var n=names()[f];
     say(lang==="he"?"משחק חדש. הגשה ל"+n+".":"New game. "+n+" to serve.");
   });
@@ -1855,7 +1856,10 @@
       var g=actx.createGain();g.gain.value=0;
       vk.src.connect(vk.pr);vk.pr.connect(g);g.connect(actx.destination);
       vk.on=true;
-      if(actx.state!=="running"){needTap=true;if(both()&&!S.over)notice("Tap to turn the mic back on");vStop();}
+      if(actx.state!=="running"){
+        try{actx.resume();}catch(x){}
+        setTimeout(function(){if(vk.on&&actx.state!=="running"){needTap=true;if(both()&&!S.over)notice("Tap to turn the mic back on");vStop();micUi();}},600);
+      }
       micUi();
     },function(e){
       recOn=false;
@@ -1995,9 +1999,11 @@
   /* iPhone (Safari 16.4+): the app's own sounds (intro knock, "ping" beep) mix with music playing
      in another app instead of stopping it ("ambient"). Listening for voice commands needs the mic,
      which iOS only gives in a session that pauses other audio ("auto"); back to ambient when it stops. */
-  function aSess(t){try{var a=navigator.audioSession;if(a&&a.type!==t)a.type=t;}catch(e){}}
+  function aSess(t){
+    try{var a=navigator.audioSession;if(a&&a.type!==t){a.type=t;if(actx&&actx.state!=="running")actx.resume();}}catch(e){}
+  }
   function audioUnlock(){
-    if(!recOn&&!vk.ms)aSess("ambient");
+    if(!recOn&&!vk.ms&&!wantListen())aSess("ambient");
     if(!actx){var AC=window.AudioContext||window.webkitAudioContext;if(AC){try{actx=new AC();}catch(e){}}}
     if(actx&&actx.state==="suspended"){try{actx.resume();}catch(e){}}
   }
@@ -2028,7 +2034,7 @@
     }catch(e){}
   }
   /* Capture phase, so taps on any control still count. */
-  document.addEventListener("click",function(){armed=true;needTap=false;lastAct=Date.now();audioUnlock();listen();},true);
+  document.addEventListener("click",function(){armed=true;needTap=false;lastAct=Date.now();if(wantListen())aSess("auto");audioUnlock();listen();},true);
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")listen();else hush();});
   setInterval(function(){
     if(awakeUntil&&Date.now()>awakeUntil){awakeUntil=0;notice("Didn’t catch that");}
