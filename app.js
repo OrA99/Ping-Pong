@@ -1139,7 +1139,7 @@
     setupNote(locked()?"Starting a new match ends the current one.":"");
     renderSetup();show("setup","#start");$("setup").scrollTop=0;
   }
-  function closeSetup(){closePicker();hide("setup");su=null;}
+  function closeSetup(){closePicker();hide("setup");su=null;setTimeout(listen,0);}
   function setupOk(){return !!(su&&DB.players[su.sel[0]]&&DB.players[su.sel[1]]&&su.sel[0]!==su.sel[1]);}
   /* Picking the other side's player swaps the two sides. */
   function pickSetup(i,id){
@@ -1871,12 +1871,16 @@
     recOn=false;
   }
   function wantListen(){
+    /* Only while the court is showing (not on New match or the sign-in screen), so opening the app
+       and tapping around doesn't take the mic (and pause music) before a game starts. */
     return (useVosk()?vk.st!=="fail":!!SR)&&set.cmd&&!denied&&!needTap&&armed&&document.visibilityState==="visible"&&
+      both()&&$("setup").hidden&&$("auth").hidden&&
       (!S.over||Date.now()-Math.max(lastAct,winTime)<120000);
   }
   function micUi(){var m=$("mic");m.hidden=!(recOn&&wantListen());m.classList.toggle("awake",awakeUntil>Date.now());}
   function listen(){
     if(!wantListen()||recOn)return;
+    aSess("auto");
     if(useVosk()){vStart();micUi();return;}
     if(!rec){
       rec=new SR();rec.lang="en-US";rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
@@ -1897,7 +1901,7 @@
     try{rec.start();recOn=true;}catch(e){recOn=e&&e.name==="InvalidStateError";}
     micUi();
   }
-  function hush(){if(vk.ms||vk.on)vStop();else if(rec&&recOn){try{rec.abort();}catch(e){}}awakeUntil=0;micUi();}
+  function hush(){if(vk.ms||vk.on)vStop();else if(rec&&recOn){try{rec.abort();}catch(e){}}awakeUntil=0;micUi();aSess("ambient");}
   function showHeard(t,fin){
     if(!set.hear)return;
     var d=$("hearDbg");d.textContent=(fin?"":"… ")+t;d.hidden=false;
@@ -1988,7 +1992,12 @@
     notice("Heard: "+cn+" serves");pickServer(p.c);
   }
   var actx=null;
+  /* iPhone (Safari 16.4+): the app's own sounds (intro knock, "ping" beep) mix with music playing
+     in another app instead of stopping it ("ambient"). Listening for voice commands needs the mic,
+     which iOS only gives in a session that pauses other audio ("auto"); back to ambient when it stops. */
+  function aSess(t){try{var a=navigator.audioSession;if(a&&a.type!==t)a.type=t;}catch(e){}}
   function audioUnlock(){
+    if(!recOn&&!vk.ms)aSess("ambient");
     if(!actx){var AC=window.AudioContext||window.webkitAudioContext;if(AC){try{actx=new AC();}catch(e){}}}
     if(actx&&actx.state==="suspended"){try{actx.resume();}catch(e){}}
   }
