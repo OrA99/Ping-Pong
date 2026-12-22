@@ -270,6 +270,15 @@ html.app.swap #s2::after{border-radius:var(--scr-r) var(--scr-r) 0 0}
 .rec .split{margin-top:8px}
 /* Start stays in view at the bottom while the options scroll. */
 .setup #start{position:sticky;bottom:max(18px,calc(env(safe-area-inset-bottom) + 10px));z-index:2;box-shadow:0 0 0 8px var(--bg)}
+/* Shorter phones (many Android phones, small iPhones): tighter so everything fits above Start. */
+@media (orientation:portrait) and (max-height:820px){
+  .scr.setup{gap:10px}
+  .setup .hd h1{font-size:34px}
+  .pc{height:84px}
+  .pc .av{width:52px;height:52px;font-size:23px}
+  .pc .who>b{font-size:29px}
+  .setup .lbl{margin-bottom:6px}
+}
 /* Two groups: players (left) and rules (right); stacked in portrait. */
 .colL,.colR{display:contents}
 @media (orientation:landscape) and (max-height:620px){
