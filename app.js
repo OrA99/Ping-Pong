@@ -1559,7 +1559,41 @@
   function closeHub(){if(hub)hide("hubP");}
   $("hubX").addEventListener("click",closeHub);
   $("mHub").addEventListener("click",function(){closeMenu();openHub();});
-  $("setupHub").addEventListener("click",openHub);
+  /* The hub chip on New match opens a small hub switcher right under it (at the user's request,
+     instead of the full Hubs panel). Tap a hub to switch; "Manage hubs" opens the panel. */
+  var CHECK='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  function hubPopOpen(){
+    var pop=$("hubPop"), l=$("hubPopL"), chip=$("setupHub"), scr=$("setup");
+    l.textContent="";
+    hubs.forEach(function(h){
+      var b=el("button","hpi"), t=el("span","t2");
+      b.type="button";
+      t.appendChild(el("span","nm",h.name));
+      t.appendChild(el("small",null,(h.role==="owner"?"Owner":"Member")+" · "+h.members+(h.members===1?" member":" members")));
+      b.appendChild(t);
+      if(h.id===hub){var k=el("span","hk");k.innerHTML=CHECK;b.appendChild(k);b.setAttribute("aria-current","true");}
+      b.addEventListener("click",function(){hubPopClose();if(h.id!==hub)goHub(h.id);});
+      l.appendChild(b);
+    });
+    pop.hidden=false;
+    var op=pop.offsetParent||scr, r=chip.getBoundingClientRect(), sr=op.getBoundingClientRect();
+    pop.style.top=(r.bottom-sr.top+op.scrollTop+8)+"px";
+    pop.style.left=(r.left-sr.left+op.scrollLeft)+"px";
+    chip.setAttribute("aria-expanded","true");
+    var f=l.querySelector("[aria-current]")||l.firstChild||$("hubPopM");
+    try{f.focus({preventScroll:true});}catch(e){}
+  }
+  function hubPopClose(back){
+    if($("hubPop").hidden)return;
+    $("hubPop").hidden=true;
+    $("setupHub").setAttribute("aria-expanded","false");
+    if(back)try{$("setupHub").focus({preventScroll:true});}catch(e){}
+  }
+  $("setupHub").addEventListener("click",function(e){e.stopPropagation();if($("hubPop").hidden)hubPopOpen();else hubPopClose(true);});
+  $("hubPopM").addEventListener("click",function(){hubPopClose();openHub();});
+  document.addEventListener("click",function(e){if(!$("hubPop").hidden&&!$("hubPop").contains(e.target))hubPopClose();},true);
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("hubPop").hidden){e.stopImmediatePropagation();hubPopClose(true);}},true);
+  $("setup").addEventListener("scroll",function(){hubPopClose();},{passive:true});
   function renderHub(){
     var first=!hub, cur=curHub();
     $("hubX").hidden=first;

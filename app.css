@@ -726,6 +726,23 @@ html.swap .pc:last-of-type{height:116px;padding-bottom:0}
 .hubchip::before{content:"";position:absolute;inset:-8px -2px}
 .hubchip::after{content:"";flex:none;width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.6}
 .hubchip[hidden]{display:none}
+.hubchip[aria-expanded="true"]::after{transform:translateY(2px) rotate(225deg)}
+.hubchip::after{transition:transform .3s var(--spr)}
+/* Quick hub switcher under the hub chip on New match (tap a hub to switch; Manage hubs opens the panel). */
+.hpop{position:absolute;z-index:20;width:min(300px,calc(100vw - 36px));padding:6px;border-radius:20px;background:var(--surf);color:var(--ink);
+  box-shadow:0 18px 40px rgba(6,16,32,.28),0 2px 6px rgba(6,16,32,.12);transform-origin:18px 0;animation:hpIn .34s var(--spr)}
+.hpop[hidden]{display:none}
+@keyframes hpIn{from{opacity:0;transform:scale(.86) translateY(-6px)}}
+.hpl{max-height:min(320px,50vh);overflow-y:auto}
+.hpi{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 12px;border-radius:14px;text-align:left;color:inherit;background:none}
+.hpi:active{background:var(--surf2)}
+.hpi .t2{flex:1;min-width:0;display:flex;flex-direction:column;font:700 16px/1.25 var(--ft)}
+.hpi .t2 small{font:600 12px var(--ft);color:var(--muted);margin-top:2px}
+.hpi .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hpi .hk{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#10213a}
+.hpi .hk svg{width:15px;height:15px;stroke-width:3}
+.hpi.man{margin-top:4px;border-top:1px solid var(--line);border-radius:0 0 14px 14px}
+.hpi.man .t2{font-weight:700}
 #newHub,#joinCode{background:var(--surf2);margin:0;padding:0 12px;font:500 16px var(--ft)}
 #newHub:focus,#joinCode:focus{box-shadow:inset 0 0 0 1.5px var(--ink)}
 .hlead{font:500 15px/1.45 var(--ft);color:var(--muted);padding:0 4px}
