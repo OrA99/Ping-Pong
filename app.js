@@ -401,11 +401,23 @@
       authOpts();
     },function(){});
   }
+  function standalone(){try{return navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;}catch(e){return false;}}
+  $("authInvCopy").addEventListener("click",function(){
+    var j=lj("ppjoin",null);if(!j||!j.c)return;
+    var v=location.origin+location.pathname+"#join="+j.c;
+    function ok(){aMsg("Invite copied. Open the app from your Home Screen: Menu › Hub › Paste an invite link.",true);}
+    function fb(){var t=el("textarea");t.value=v;t.setAttribute("readonly","");t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);
+      try{t.select();t.setSelectionRange(0,v.length);document.execCommand("copy");ok();}catch(e){aMsg("Couldn’t copy. Use the link you were sent.");}t.remove();}
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(ok,fb);else fb();
+  });
   $("aUseEmail").addEventListener("click",function(){emailOpen=true;authOpts();try{$("aEmail").focus();}catch(e){}});
   function showAuth(msg){
     authOpts();
     var j=lj("ppjoin",null);
     $("authLead").textContent=j?"You have an invite. Sign in to join the hub.":"Sign in to keep score with your groups.";
+    /* An invite link opens in the browser, which has its own sign-in, never in the Home Screen app (iPhone).
+       Someone already signed in there can copy the invite and paste it in the app instead. */
+    $("authInv").hidden=!(j&&j.c&&!standalone());
     aStep(1);aMsg(msg||"");
     show("auth",$("aEmailF").hidden?($("aApple").hidden?"#aGoogle":"#aApple"):"#aEmail");
   }
@@ -2142,7 +2154,14 @@
       if(r.error)return;
       var d=r.data;
       if(!d){try{localStorage.removeItem("ppjoin");}catch(e){}openHub();hNote("That invite has expired or was already used. Ask for a new one.");return;}
-      if(d.member){try{localStorage.removeItem("ppjoin");}catch(e){}if(d.hub_id!==hub)goHub(d.hub_id);return;}
+      /* Already a member (say, someone opening their own link): go to that hub and say so, instead of nothing. */
+      if(d.member){
+        try{localStorage.removeItem("ppjoin");}catch(e){}
+        if(d.hub_id!==hub){goHub(d.hub_id,String(d.hub||""));return;}
+        var t="You’re already in "+String(d.hub||"this hub")+".";
+        if(!$("setup").hidden)setupNote(t);else notice(t);
+        return;
+      }
       $("invHub").textContent=String(d.hub||"");
       $("invAs").textContent=d.player?"as "+d.player:"";
       $("hubInv").hidden=false;

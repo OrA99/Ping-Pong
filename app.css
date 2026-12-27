@@ -897,3 +897,8 @@ html.nba .nbtn{display:flex}
 .sepen small{flex:1;font:700 15px var(--ft);color:var(--muted)}
 .sepen input{width:64px;height:48px;font-size:22px}
 .cta.soft{background:var(--surf2);color:var(--ink);box-shadow:none}
+
+/* Sign in with a pending invite, in the browser: a way over to the Home Screen app. */
+.ainv{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:16px;background:var(--surf);box-shadow:var(--sh1);font:500 14px/1.35 var(--ft);color:var(--muted);margin:0 0 6px}
+.ainv[hidden]{display:none}
+.ainv .btn.soft{flex:none}
