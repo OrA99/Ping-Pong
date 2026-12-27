@@ -1,11 +1,11 @@
 -- More games than ping pong (Dec 2026): each game row says which game it was.
---   kind: 'pp' ping pong (every older row), 'fc' FC (football on the console).
+--   kind: 'pp' ping pong (every older row), 'fc' FC (football on the console), 'nba' NBA 2K.
 --   x:    small details of an FC game: {"pa":4,"pb":3} penalties, "et":true extra time,
---         "c1"/"c2" the clubs the players used. Null for ping pong.
+--         "c1"/"c2" the clubs (or NBA teams) the players used, "ot" NBA overtimes. Null for ping pong.
 -- The iPhone widget (widget_board) keeps showing ping pong only.
 alter table public.games add column if not exists kind text not null default 'pp';
 alter table public.games add column if not exists x jsonb;
-alter table public.games add constraint games_kind_ok check (kind in ('pp','fc'));
+alter table public.games add constraint games_kind_ok check (kind in ('pp','fc','nba'));
 alter table public.games add constraint games_x_ok check (x is null or (jsonb_typeof(x) = 'object' and pg_column_size(x) <= 600));
 
 create or replace function public.widget_board(k text) returns json
