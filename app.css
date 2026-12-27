@@ -902,3 +902,28 @@ html.nba .nbtn{display:flex}
 .ainv{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:16px;background:var(--surf);box-shadow:var(--sh1);font:500 14px/1.35 var(--ft);color:var(--muted);margin:0 0 6px}
 .ainv[hidden]{display:none}
 .ainv .btn.soft{flex:none}
+
+/* ---------- HORSE (Dec 2026): the hardwood court (html.nba), letters instead of a score ---------- */
+.hl,.hact{display:none}
+html.horse .score,html.horse .nbtn{display:none}
+html.horse .hl{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:.14em;pointer-events:none;
+  font-size:min(62px,14vw,calc((50vh - 190px)/1.15))}
+html.horse .hl span{width:1em;height:1.2em;border-radius:.18em;display:grid;place-items:center;font:800 .78em var(--fd);
+  color:rgba(255,255,255,.45);background:rgba(0,0,0,.16);box-shadow:inset 0 0 0 2px rgba(255,255,255,.3);transition:background-color .3s,color .3s,box-shadow .3s}
+html.horse .hl span.on{background:var(--net);color:#fff;box-shadow:0 .05em .14em rgba(0,0,0,.3);animation:lpop .5s var(--spr)}
+/* One letter from the whole word: the next letter is ringed in gold. */
+html.horse .hl.last span.on+span:not(.on){color:var(--gold);box-shadow:inset 0 0 0 3px var(--gold)}
+@keyframes lpop{0%{transform:scale(.4)}100%{transform:none}}
+html.horse .hact{display:flex;gap:10px;justify-content:center;margin:0 0 10px;visibility:hidden;position:relative}
+html.horse .half.shoot .hact{visibility:visible}
+.hact button{flex:0 1 150px;height:56px;padding:0;display:grid;place-items:center;border-radius:18px;font:800 18px var(--fd);transition:transform .12s}
+.hact button:active{transform:scale(.94)}
+.hact .mk{background:#fff;color:var(--net);box-shadow:0 4px 14px rgba(0,0,0,.22)}
+.hact .ms{background:rgba(13,36,64,.6);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
+html.horse .half:not(.shoot){cursor:default}
+html.horse .half:active::before{opacity:0}
+#setup.horse .nbo,#setup.horse .spo,#setup:not(.horse) .hso{display:none}
+@media (orientation:landscape) and (max-height:620px){
+  html.horse .hl{font-size:min(56px,7vw,calc((100vh - 200px)/1.3))}
+}
+@media (prefers-reduced-motion:reduce){html.horse .hl span.on{animation:none}}
