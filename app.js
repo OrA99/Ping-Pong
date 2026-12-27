@@ -10,7 +10,7 @@
   /* ---------- Per-phone settings (ppset) ---------- */
   /* set.ping ("Say “ping” first") was removed at the user's request (Dec 2026): it stays false, so
      commands work alone; a spoken "ping" before them is still understood. */
-  var set={pts:11,every:5,wake:true,cmd:true,ping:false,one:true,hear:false,bo:1,theme:"system",eng:"vosk",flip:false};
+  var set={pts:11,every:5,wake:true,cmd:true,ping:false,one:true,hear:false,bo:1,theme:"system",eng:"vosk",flip:false,fmt:1,dec:"none"};
   var ss=lj("ppset",null);
   if(ss){
     if(ss.pts===21)set.pts=21;
@@ -23,6 +23,9 @@
     if(ss.theme==="dark"||ss.theme==="light")set.theme=ss.theme;
     /* The voice engine setting was removed (Dec 2026): Vosk always, the phone's engine only where Vosk can't run. */
     if(ss.flip===true)set.flip=true;
+    /* FC: format (1 single match, 3 best of 3, 2 two legs) and what happens when it ends level. */
+    if([1,2,3].indexOf(ss.fmt)>-1)set.fmt=ss.fmt;
+    if(["none","etp","pen"].indexOf(ss.dec)>-1)set.dec=ss.dec;
   }
   function saveSet(){lset("ppset",JSON.stringify(set));}
 
@@ -30,8 +33,9 @@
   var S={a:0,b:0,first:0,over:false}, M=newM(), hist=[];
   /* A match has an id; games of best of 3/5 carry it in their own id ("<uid>-m<match id>-<3|5>"),
      so History can group them without a database change. */
-  function newM(){return {w:[0,0],done:false,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)};}
-  function mOf(g){var m=/-m([a-z0-9]+)-([35])$/.exec(g.id||"");return m?{id:m[1],bo:+m[2]}:null;}
+  function newM(){return {w:[0,0],done:false,agg:[0,0],n:0,id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)};}
+  /* FC uses the same tag: "-3" best of 3, "-2" two legs. */
+  function mOf(g){var m=/-m([a-z0-9]+)-([235])$/.exec(g.id||"");return m?{id:m[1],bo:+m[2]}:null;}
 
   /* ---------- Data: players and finished games ----------
      Stored in the Supabase database (tables players and games, rows tagged with
@@ -39,7 +43,9 @@
      ("base", also kept on the phone as an offline copy in ppcache) with the
      changes still waiting to be sent ("out", kept in ppout) applied on top.
      DB.players: id -> {name, wins, t, color}
-     DB.games:   newest first, {id, p1, p2, n1, n2, a, b, t} */
+     DB.games:   newest first, {id, p1, p2, n1, n2, a, b, t, kind, x}
+     kind is the game: "pp" ping pong (older rows have none), "fc" FC; x holds an FC game's
+     details: {pa, pb} penalties, et extra time, c1/c2 the clubs. */
   /* The publishable key is meant to be public: what it can read and write is decided by the
      database's row level security (supabase/hubs.sql), per signed-in user and hub. */
   var cfg={
@@ -51,6 +57,24 @@
   /* The current hub (playing group). Its data on this phone is kept under keys ending in ":<hub id>". */
   var sb=null, hub=String(lget("pphub")||"");
   function K(k){return k+":"+hub;}
+  /* The game being played (per hub): "pp" ping pong or "fc" FC 27. Stats and New match can look at
+     the other game for a moment (VK, or su.kind while New match is open): kind() is the one to count. */
+  var GK=hub&&lget(K("ppkind"))==="fc"?"fc":"pp", VK=null, SK="pp";
+  function FC(){return GK==="fc";}
+  function kind(){return VK||(su?su.kind:GK);}
+  var gMemo={r:null,k:"",v:[]};
+  function G(){
+    var k=kind();
+    if(gMemo.r!==DB.games||gMemo.k!==k)gMemo={r:DB.games,k:k,v:DB.games.filter(function(g){return (g.kind||"pp")===k;})};
+    return gMemo.v;
+  }
+  /* Who won a saved game: 0 first player, 1 second, -1 a draw (FC). Level after extra time: the penalties. */
+  function gw(g){
+    if(g.a!==g.b)return g.a>g.b?0:1;
+    var x=g.x;if(x&&x.pa!=null&&x.pa!==x.pb)return x.pa>x.pb?0:1;
+    return -1;
+  }
+  function wid(g){var w=gw(g);return w<0?null:w?g.p2:g.p1;}
   var dbState="connecting", dbErr="";
   var DB={players:{},games:[]}, sel=[null,null];
   var base={players:{},games:[]}, out=hub?lj(K("ppout"),[]):[], flushing=false, needFetch=false, seeded=false;
@@ -93,7 +117,7 @@
     rename:function(id,name){act({k:"ren",id:id,name:name});},
     remove:function(id){act({k:"delP",id:id});},
     win:function(id,d){act({k:"win",id:id,d:d});},
-    addGame:function(g,tag){g.id=uid()+(tag||"");act({k:"addG",g:{id:g.id,p1:g.p1,p2:g.p2,n1:g.n1,n2:g.n2,a:g.a,b:g.b,t:g.t}});return g.id;},
+    addGame:function(g,tag){g.id=uid()+(tag||"");act({k:"addG",g:{id:g.id,p1:g.p1,p2:g.p2,n1:g.n1,n2:g.n2,a:g.a,b:g.b,t:g.t,kind:g.kind||"pp",x:g.x||null}});return g.id;},
     delGame:function(id){act({k:"delG",id:id});},
     resetWins:function(){act({k:"reset"});},
     clearGames:function(){act({k:"clear"});}
@@ -104,7 +128,7 @@
      shown as games. With the column (supabase.sql), the column is used instead. */
   var CROW="col-";
   function crow(id,c){return {id:CROW+id,hub_id:hub,p1:id,p2:id,n1:c,n2:"",a:0,b:0,t:0};}
-  function grow(g){return {id:g.id,hub_id:hub,p1:g.p1,p2:g.p2,n1:String(g.n1||""),n2:String(g.n2||""),a:g.a,b:g.b,t:g.t};}
+  function grow(g){return {id:g.id,hub_id:hub,p1:g.p1,p2:g.p2,n1:String(g.n1||""),n2:String(g.n2||""),a:g.a,b:g.b,t:g.t,kind:g.kind==="fc"?"fc":"pp",x:g.x||null};}
   /* Sends one change. Resolves to null, or the error. */
   function send(o){
     var P=sb.from("players"), G=sb.from("games"), q;
@@ -167,7 +191,7 @@
     needFetch=false;
     Promise.all([
       sb.from("players").select(hasCol?"id,name,wins,t,color":"id,name,wins,t").eq("hub_id",hub),
-      sb.from("games").select("id,p1,p2,n1,n2,a,b,t").eq("hub_id",hub).order("t",{ascending:false})
+      sb.from("games").select("id,p1,p2,n1,n2,a,b,t,kind,x").eq("hub_id",hub).order("t",{ascending:false})
     ]).then(function(r){
       var e=r[0].error||r[1].error;
       if(e)throw e;
@@ -176,7 +200,7 @@
       r[0].data.forEach(function(x){nb.players[x.id]={name:String(x.name||"?"),wins:+x.wins||0,t:+x.t||0,color:x.color?String(x.color):""};});
       var crs={}, mv=[];
       nb.games=r[1].data.filter(function(x){if(String(x.id).indexOf(CROW)===0){crs[x.p1]=String(x.n1||"");return false;}return true;})
-        .map(function(x){return {id:x.id,p1:x.p1,p2:x.p2,n1:String(x.n1||""),n2:String(x.n2||""),a:+x.a||0,b:+x.b||0,t:+x.t||0};});
+        .map(function(x){return {id:x.id,p1:x.p1,p2:x.p2,n1:String(x.n1||""),n2:String(x.n2||""),a:+x.a||0,b:+x.b||0,t:+x.t||0,kind:x.kind==="fc"?"fc":"pp",x:x.x&&typeof x.x==="object"?x.x:null};});
       Object.keys(nb.players).forEach(function(id){if(!nb.players[id].color&&crs[id])nb.players[id].color=crs[id];});
       /* Once the players.color column exists, colors stored as hidden rows move into it. */
       if(hasCol)Object.keys(crs).forEach(function(id){mv.push([id,nb.players[id]?nb.players[id].color:""]);});
@@ -507,8 +531,8 @@
   function h2h(){
     var r=[0,0];
     if(!both())return r;
-    DB.games.forEach(function(g){
-      var w=g.a>g.b?g.p1:g.p2, l=g.a>g.b?g.p2:g.p1;
+    G().forEach(function(g){
+      var w=wid(g);if(!w)return;var l=w===g.p1?g.p2:g.p1;
       if(w===sel[0]&&l===sel[1])r[0]++;
       else if(w===sel[1]&&l===sel[0])r[1]++;
     });
@@ -535,8 +559,12 @@
   var selSig="", savedSel=null, flashId=null, winTime=0, overT=null;
   function names(){return [pname(sel[0])||"Player 1",pname(sel[1])||"Player 2"];}
   function need(){return (set.bo+1)/2;}
-  function inMatch(){return set.bo>1&&M.w[0]+M.w[1]>0&&!M.done;}
-  function locked(){return (S.a+S.b>0&&!S.over)||inMatch();}
+  function inMatch(){return FC()?set.fmt>1&&M.n>0&&!M.done:set.bo>1&&M.w[0]+M.w[1]>0&&!M.done;}
+  function locked(){return (S.a+S.b>0&&!S.over)||inMatch()||(FC()&&S.per>0&&!S.over);}
+  /* FC, two legs: the second leg is on (or just finished). */
+  function legs2(){return FC()&&set.fmt===2&&(S.over?M.n===2:M.n===1);}
+  /* FC clubs for this match (typed on New match, optional). */
+  var CL=["",""];
   function gameNo(){return M.w[0]+M.w[1]+(S.over?0:1);}
   function server(){
     var t=S.a+S.b, dp=set.pts-1, dl=2*dp;
@@ -544,13 +572,15 @@
     return S.first^(Math.floor(t/set.every)%2);
   }
   function winner(){
+    /* FC: set at full time (S.r): the winner of the game or tie, -1 for a draw. */
+    if(FC())return S.over&&S.r!=null?S.r:-1;
     var m=Math.max(S.a,S.b);
     if(m>=set.pts&&Math.abs(S.a-S.b)>=2) return S.a>S.b?0:1;
     return -1;
   }
   /* The side that wins the game with the next point, or -1. */
   function gamePoint(){
-    if(S.over)return -1;
+    if(S.over||FC())return -1;
     var sc=[S.a,S.b];
     for(var x=0;x<2;x++)if(sc[x]+1>=set.pts&&sc[x]+1-sc[1-x]>=2)return x;
     return -1;
@@ -567,18 +597,24 @@
      Saved whenever it changes; older than 12 hours it is not resumed. */
   var gameKey="";
   function saveGame(){
-    var k=JSON.stringify([S,M,hist,sel,set.pts,set.every,set.bo]);
+    var k=JSON.stringify([S,M,hist,sel,set.pts,set.every,set.bo,GK,set.fmt,set.dec,CL]);
     if(k===gameKey)return;
     gameKey=k;
-    if(hub)lset(K("ppgame"),JSON.stringify({S:S,M:M,hist:hist,sel:sel,pts:set.pts,every:set.every,bo:set.bo,t:Date.now()}));
+    if(hub)lset(K("ppgame"),JSON.stringify({S:S,M:M,hist:hist,sel:sel,pts:set.pts,every:set.every,bo:set.bo,kind:GK,fmt:set.fmt,dec:set.dec,cl:CL,t:Date.now()}));
   }
   function loadGame(){
     var g=hub?lj(K("ppgame"),null):null;
     if(!g||!g.S||!g.M||!Array.isArray(g.M.w)||!Array.isArray(g.sel)||!(Date.now()-g.t<12*3600e3))return false;
-    if(!(g.S.a+g.S.b>0||g.M.w[0]+g.M.w[1]>0))return false;
+    if(!(g.S.a+g.S.b>0||g.M.w[0]+g.M.w[1]>0||g.M.n>0||g.S.per>0))return false;
     if(g.sel[0]!==sel[0]||g.sel[1]!==sel[1])return false;
-    S={a:+g.S.a||0,b:+g.S.b||0,first:g.S.first?1:0,over:!!g.S.over,gid:g.S.gid,wid:g.S.wid,vol:!!g.S.vol&&!g.S.over};
-    M={w:[+g.M.w[0]||0,+g.M.w[1]||0],done:!!g.M.done,id:/^[a-z0-9]+$/.test(g.M.id||"")?g.M.id:newM().id};
+    S={a:+g.S.a||0,b:+g.S.b||0,first:g.S.first?1:0,over:!!g.S.over,gid:g.S.gid,wid:g.S.wid,vol:!!g.S.vol&&!g.S.over,
+      per:[1,2].indexOf(g.S.per)>-1?g.S.per:0,pa:+g.S.pa||0,pb:+g.S.pb||0,et:!!g.S.et,r:g.S.r==null?null:+g.S.r,pen:!!g.S.pen};
+    var ag=Array.isArray(g.M.agg)?g.M.agg:[0,0];
+    M={w:[+g.M.w[0]||0,+g.M.w[1]||0],done:!!g.M.done,agg:[+ag[0]||0,+ag[1]||0],n:+g.M.n||0,id:/^[a-z0-9]+$/.test(g.M.id||"")?g.M.id:newM().id};
+    if(g.kind==="fc"||g.kind==="pp"){GK=g.kind;lset(K("ppkind"),GK);}
+    if([1,2,3].indexOf(g.fmt)>-1)set.fmt=g.fmt;
+    if(["none","etp","pen"].indexOf(g.dec)>-1)set.dec=g.dec;
+    CL=Array.isArray(g.cl)?[String(g.cl[0]||"").slice(0,24),String(g.cl[1]||"").slice(0,24)]:["",""];
     hist=Array.isArray(g.hist)?g.hist.filter(function(x){return typeof x==="string";}):[];
     if(g.pts===11||g.pts===21)set.pts=g.pts;
     if([1,2,5].indexOf(g.every)>-1)set.every=g.every;
@@ -632,28 +668,31 @@
   function timeLabel(t){return new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}
   function gname(g,i){return pname(i?g.p2:g.p1)||(i?g.n2:g.n1)||"?";}
   function vsOf(x,y){
-    var r=[0,0], last=null;
-    if(!x||!y||x===y)return {r:r,last:null};
-    DB.games.forEach(function(g){
-      var w=g.a>g.b?g.p1:g.p2, l=g.a>g.b?g.p2:g.p1;
-      if(w===x&&l===y)r[0]++; else if(w===y&&l===x)r[1]++; else return;
+    var r=[0,0], last=null, d=0;
+    if(!x||!y||x===y)return {r:r,last:null,d:0};
+    G().forEach(function(g){
+      if(!((g.p1===x&&g.p2===y)||(g.p1===y&&g.p2===x)))return;
+      var w=wid(g);
+      if(w===x)r[0]++; else if(w===y)r[1]++; else d++;
       if(!last)last=g;
     });
-    return {r:r,last:last};
+    return {r:r,last:last,d:d};
   }
   function record(id){
-    var r={w:0,l:0};
-    DB.games.forEach(function(g){
+    var r={w:0,l:0,d:0,gf:0,ga:0};
+    G().forEach(function(g){
       if(g.p1!==id&&g.p2!==id)return;
-      if((g.a>g.b?g.p1:g.p2)===id)r.w++;else r.l++;
+      var w=wid(g), me=g.p1===id;
+      if(w===id)r.w++;else if(w)r.l++;else r.d++;
+      r.gf+=me?g.a:g.b;r.ga+=me?g.b:g.a;
     });
     return r;
   }
   /* Hot streak: games won in a row, against anyone, up to the player's latest saved game. */
   function streak(id){
     if(!id)return 0;
-    var gs=DB.games.filter(function(g){return g.p1===id||g.p2===id;}).sort(function(x,y){return y.t-x.t;}), n=0;
-    for(var i=0;i<gs.length;i++){if((gs[i].a>gs[i].b?gs[i].p1:gs[i].p2)===id)n++;else break;}
+    var gs=G().filter(function(g){return g.p1===id||g.p2===id;}).sort(function(x,y){return y.t-x.t;}), n=0;
+    for(var i=0;i<gs.length;i++){if(wid(gs[i])===id)n++;else break;}
     return n;
   }
   /* Streak badge (2+ wins in a row): one flame and the count in a small pill, the same on the
@@ -667,6 +706,13 @@
     return f;
   }
   function streakTxt(n){return n>=2?n+" wins in a row":"";}
+  /* The club a player used in their latest FC game, for New match to fill in. */
+  function lastClub(id){
+    if(!id)return "";
+    for(var i=0;i<DB.games.length;i++){var g=DB.games[i];if(g.kind!=="fc"||!g.x)continue;
+      if(g.p1===id)return String(g.x.c1||"");if(g.p2===id)return String(g.x.c2||"");}
+    return "";
+  }
   function leadText(n1,n2,r){
     if(!r[0]&&!r[1])return "First match-up";
     if(r[0]===r[1])return "Tied "+r[0]+"–"+r[1];
@@ -697,6 +743,7 @@
       var n=pl().length;
       return [!n?dbMsg():n<2?"Add a second player":"Choose two players",""];
     }
+    if(FC())return fcStatus(nm);
     if(S.over){
       if(set.bo>1&&M.done)return [nm[w]+" wins the match",M.w[w]+"–"+M.w[1-w]];
       return [nm[w]+" wins",""];
@@ -707,9 +754,101 @@
     var left=servesLeft();
     return [nm[sv]+" serves",set.every===1?"":left===1?"last serve":left+" left"];
   }
+  /* ---------- FC: status, result and full time ---------- */
+  var DECT={none:"",etp:"ET + pens",pen:"Pens"};
+  /* Score so far, the aggregate in a second leg: ["Dana leads", "2–1"] or ["Level", "1–1"]. */
+  function fcLead(nm){
+    var a=S.a,b=S.b;
+    if(legs2()&&!S.over){a+=M.agg[0];b+=M.agg[1];}
+    else if(legs2()){a=M.agg[0];b=M.agg[1];}
+    return a===b?["Level",a+"–"+b]:[nm[a>b?0:1]+" leads",Math.max(a,b)+"–"+Math.min(a,b)];
+  }
+  function fcResult(nm){
+    var w=S.r, leg1=set.fmt===2&&!M.done;
+    if(w==null||w<0)return leg1?"1st leg drawn":set.fmt===2?"Tie drawn":"Draw";
+    if(S.pen)return nm[w]+" wins on pens";
+    if(leg1)return nm[w]+" wins the 1st leg";
+    if(set.fmt===2)return nm[w]+" wins the tie";
+    if(set.fmt===3&&M.done)return nm[w]+" wins the match";
+    return nm[w]+" wins";
+  }
+  function fcScore(){
+    if(S.pen)return "pens "+Math.max(S.pa,S.pb)+"–"+Math.min(S.pa,S.pb);
+    if(set.fmt===2&&M.done)return "agg "+M.agg[0]+"–"+M.agg[1];
+    return S.a+"–"+S.b;
+  }
+  function fcStatus(nm){
+    if(S.over)return [fcResult(nm),fcScore()];
+    if(S.per===2)return ["Penalties",S.pa+"–"+S.pb];
+    var l=fcLead(nm);
+    if(S.per===1)return ["Extra time",l[0]==="Level"?"level "+l[1]:l[0].replace(" leads","")+" "+l[1]];
+    if(legs2())return [l[0]==="Level"?"Level on agg":l[0]+" on agg",l[1]];
+    if(S.a+S.b===0)return ["Kick-off",""];
+    return l;
+  }
+  function fcKicker(){
+    var n=S.over?M.n:M.n+1;
+    if(set.fmt===3)return "Game "+n+" · Best of 3";
+    if(set.fmt===2)return (n>=2?"2nd leg":"1st leg")+(DECT[set.dec]?" · "+DECT[set.dec]:" · Two legs");
+    return "Single match"+(DECT[set.dec]?" · "+DECT[set.dec]:"");
+  }
+  /* A goal (or, in a shootout, a scored penalty) for side p. */
+  function fcPoint(p){
+    hist.push(snap());
+    if(S.per===2){if(p===0)S.pa++;else S.pb++;}
+    else{if(p===0)S.a++;else S.b++;}
+    render();fcCall(p);
+  }
+  /* Full time: level with a decider goes to extra time (ET + pens) or penalties; otherwise the game ends.
+     The first leg of two always ends. Undo steps back through each of these. */
+  function fullTime(){
+    if(!FC()||S.over||!both())return;
+    var he=lang==="he";
+    if(S.per===2){
+      if(S.pa===S.pb){notice("Penalties can’t end level");return;}
+      hist.push(snap());fcEnd();return;
+    }
+    var a=S.a+(legs2()?M.agg[0]:0), b=S.b+(legs2()?M.agg[1]:0), decides=set.fmt!==2||legs2();
+    hist.push(snap());
+    if(a===b&&decides&&set.dec!=="none"){
+      if(set.dec==="etp"&&S.per===0){S.per=1;S.et=true;render();say(he?"הארכה.":"Extra time.");return;}
+      S.per=2;S.pa=0;S.pb=0;render();say(he?"פנדלים.":"Penalties.");return;
+    }
+    fcEnd();
+  }
+  function fcEnd(){
+    var nm=names(), pens=S.per===2, x={};
+    S.over=true;winTime=Date.now();M.n++;
+    if(pens){x.pa=S.pa;x.pb=S.pb;}
+    if(S.et)x.et=true;
+    if(CL[0])x.c1=CL[0];
+    if(CL[1])x.c2=CL[1];
+    var g={p1:sel[0],p2:sel[1],n1:nm[0],n2:nm[1],a:S.a,b:S.b,t:Date.now(),kind:"fc",x:Object.keys(x).length?x:null}, gr=gw(g);
+    if(set.fmt===2){
+      M.agg=[M.agg[0]+S.a,M.agg[1]+S.b];
+      if(M.n>=2){M.done=true;S.r=M.agg[0]!==M.agg[1]?(M.agg[0]>M.agg[1]?0:1):pens?(S.pa>S.pb?0:1):-1;}
+      else S.r=gr;
+    }else if(set.fmt===3){S.r=gr;if(gr>=0){M.w[gr]++;if(M.w[gr]>=2)M.done=true;}}
+    else{S.r=gr;M.done=true;}
+    S.pen=pens&&(set.fmt!==2||M.done)&&(set.fmt!==2||M.agg[0]===M.agg[1]);
+    S.gid=api.addGame(g,set.fmt>1?"-m"+M.id+"-"+set.fmt:"");
+    flashId=S.r>=0?sel[S.r]:null;
+    clearTimeout(overT);
+    overT=setTimeout(function(){if(S.over)openOver(S.r>=0);},650);
+    render();
+    say((lang==="he"?"סיום. ":"Full time. ")+fcResult(nm)+". "+fcScore().replace("–",", ").replace("agg ","aggregate ").replace("pens ","penalties ")+".");
+  }
+  function fcCall(i){
+    var nm=names(), he=lang==="he", hi=Math.max(S.a,S.b), lo=Math.min(S.a,S.b);
+    if(S.per===2){say((i<0?"":(he?"פנדל של ":"Penalty scored, ")+nm[i]+". ")+(he?"פנדלים ":"Penalties ")+num(S.pa)+", "+num(S.pb)+".");return;}
+    var t=S.a===S.b?(he?"שוויון "+num(S.a):num(S.a)+" all"):nm[S.a>S.b?0:1]+(he?" מוביל ":" leads ")+num(hi)+", "+num(lo);
+    say((i<0?"":(he?"גול ל":"Goal, ")+nm[i]+"! ")+t+".");
+  }
+
   /* The small line above the status: game number and format. */
   function kicker(){
     if(!both()&&!S.over)return "";
+    if(FC())return fcKicker();
     if(set.bo>1)return "Game "+(S.over?M.w[0]+M.w[1]:gameNo())+" · Best of "+set.bo;
     return "Single game · to "+set.pts;
   }
@@ -721,7 +860,7 @@
     var rs=document.documentElement.style;rs.setProperty("--c0",HEX[SC[0]]);rs.setProperty("--c1",HEX[SC[1]]);
     flipTo($("a"),S.a); flipTo($("b"),S.b);
     [0,1].forEach(function(i){
-      var h=$("s"+(i+1)), srv=live&&sv===i;
+      var h=$("s"+(i+1)), srv=live&&sv===i&&!FC();
       h.querySelector(".nt").textContent=pname(sel[i])||(dbState==="ready"?"Choose player":"…");
       /* Streak badge next to the name (rebuilt only when the count changes, so it doesn't restart). */
       var sk=h.querySelector(".stk"), sn=both()?streak(sel[i]):0;
@@ -729,19 +868,20 @@
       h.classList.toggle("serving",srv);
       h.classList.toggle("win",w===i);
       h.classList.toggle("gp",live&&gp===i);
-      h.querySelector(".tag").textContent=matchPoint(gp)?"Match point":"Game point";
+      h.querySelector(".tag").textContent=FC()?"Pens "+(i?S.pb:S.pa):matchPoint(gp)?"Match point":"Game point";
+      h.classList.toggle("pk",FC()&&S.per===2&&!S.over);
       h.classList.toggle("dk",SC[i]==="black");
       /* During the volley both sides show a gold "Won the volley?" badge to tap. */
       h.classList.toggle("vol",!!S.vol&&ready);
       h.querySelector(".srv").lastChild.textContent=S.vol?"Won the volley?":"Serving";
-      h.querySelector(".side").textContent=capw(SC[i]);
-      h.setAttribute("aria-label",(S.over?"Start next game":S.vol?nm[i]+" won the volley: serves first":"Point for "+nm[i])+", "+SC[i]+" side"+(srv?", serving":""));
+      h.querySelector(".side").textContent=FC()&&CL[i]?CL[i]:capw(SC[i]);
+      h.setAttribute("aria-label",(S.over?"Start next game":S.vol?nm[i]+" won the volley: serves first":(FC()?(S.per===2?"Penalty scored by ":"Goal for "):"Point for ")+nm[i])+", "+SC[i]+" side"+(srv?", serving":""));
       /* Serve dots: filled = serves left before it switches (not shown from deuce or with every 1). */
       var d=$("dots"+(i+1)), k=srv&&set.every>1&&!deuce?set.every:0;
       if(d.children.length!==k){d.innerHTML="";for(var j=0;j<k;j++)d.appendChild(el("i"));}
       for(var q=0;q<k;q++)d.children[q].classList.toggle("u",q>=left);
       /* Games won in this match (best of 3/5 only). */
-      var pp=$("pips"+(i+1)), n=set.bo>1?need():0;
+      var pp=$("pips"+(i+1)), n=FC()?(set.fmt===3?2:0):set.bo>1?need():0;
       if(pp.children.length!==n||!n){pp.textContent=n?"Games":"";for(var m=0;m<n;m++)pp.appendChild(el("i"));}
       for(var z=0;z<n;z++)pp.children[z].classList.toggle("on",z<M.w[i]);
     });
@@ -755,6 +895,8 @@
     $("pill").parentNode.classList.toggle("gp",st[2]==="gp");
     $("offBadge").hidden=!(dbState==="ready"&&(offline||netDown));
     $("undo").disabled=hist.length===0;
+    document.documentElement.classList.toggle("fc",FC());
+    var ft=$("ftB");ft.hidden=!(FC()&&ready&&!S.over);ft.textContent=S.per===2?"End pens":"Full time";
     if(!$("over").hidden)fillOver();
     saveGame();
     micUi();
@@ -882,6 +1024,7 @@
     return x===0?"zero":String(x);
   }
   function callout(ps){
+    if(FC()){fcCall(-1);return;}
     var w=winner(), nm=names(), sv=server(), a=S.a, b=S.b, t, he=lang==="he", gp=gamePoint();
     if(w>=0){
       var sc=num(Math.max(a,b))+", "+num(Math.min(a,b))+".";
@@ -911,6 +1054,7 @@
       return;
     }
     if(!both()){if(pl().length)openSetup();else notice(dbMsg());return;}
+    if(FC()){fcPoint(p);return;}
     /* Volley for serve: the side that wins the rally serves first; no point is scored. */
     if(S.vol){hist.push(snap());S.vol=false;pickServer(p);return;}
     hist.push(snap());
@@ -935,7 +1079,7 @@
     if(!hist.length)return;
     var was=S, x=JSON.parse(hist.pop());
     S=x.S;M=x.M;
-    if(was.over&&!S.over&&was.gid){api.delGame(was.gid);api.win(was.wid,-1);}
+    if(was.over&&!S.over&&was.gid){api.delGame(was.gid);if(was.wid)api.win(was.wid,-1);}
     clearTimeout(overT);closeOver();
     render();
     /* Undoing the volley's result goes back to the volley for serve. */
@@ -944,6 +1088,14 @@
   }
   /* Starts a game at 0-0 with the same players. The first serve alternates. */
   function newGame(first,silent){
+    if(FC()){
+      S={a:0,b:0,first:0,over:false,per:0};hist=[];
+      clearTimeout(overT);closeOver();render();
+      if(silent)return;
+      var he=lang==="he", k=set.fmt===2&&M.n===1?(he?"משחק גומלין. ":"Second leg. "):set.fmt===3&&M.n>0?(he?"משחק "+num(M.n+1)+". ":"Game "+(M.n+1)+". "):"";
+      say(k+(he?"פתיחה.":"Kick-off."));
+      return;
+    }
     S={a:0,b:0,first:first==null?1-S.first:first,over:false};hist=[];
     clearTimeout(overT);closeOver();render();
     if(silent)return;
@@ -958,6 +1110,7 @@
   }
   /* A new match starts with a volley for serve. */
   function startVol(){
+    if(FC()){newGame(0);return;}
     S={a:0,b:0,first:0,over:false,vol:true};hist=[];
     clearTimeout(overT);closeOver();render();
     say(lang==="he"?"ראלי על ההגשה.":"Volley for serve.");
@@ -973,6 +1126,7 @@
     h.addEventListener("keydown",function(e){if(e.target===h&&(e.key==="Enter"||e.key===" ")){e.preventDefault();point(x[1]);}});
   });
   $("undo").addEventListener("click",undo);
+  $("ftB").addEventListener("click",function(e){e.stopPropagation();fullTime();});
 
   /* ---------- Overlays: shared open/close ---------- */
   /* Everything behind the open sheet or screen is inert, so Tab and screen
@@ -1046,7 +1200,37 @@
   if(!window.speechSynthesis){$("mVoice").hidden=true;$("umpRow").hidden=true;$("langRow").hidden=true;$("vcRow").hidden=true;}
 
   /* ---------- Winner screen ---------- */
+  function fillOverFc(){
+    var w=S.r==null?-1:S.r, nm=names(), dr=w<0, wc=dr?"#0d2440":HEX[SC[w]], leg1=set.fmt===2&&!M.done;
+    $("over").classList.toggle("wk",!dr&&SC[w]==="black");
+    $("over").style.setProperty("--wc",wc);document.documentElement.style.setProperty("--wc",wc);
+    $("ovK").textContent=fcKicker();
+    var L=dr?(leg1?["1st leg","ends","level"]:set.fmt===2?["The tie","ends","level"]:["It’s a","","draw"])
+      :[nm[w],S.pen?"wins on":"wins the",S.pen?"penalties":leg1?"1st leg":set.fmt===2?"tie":set.fmt===3&&!M.done?"game":"match"];
+    var h=$("ovW");h.innerHTML="";
+    h.appendChild(el("span",null,L[0]));
+    if(L[1]){var e=el("span");e.appendChild(el("em",null,L[1]));h.appendChild(e);}
+    h.appendChild(el("span",null,L[2]));
+    heat(dr?0:streak(sel[w]));
+    /* Two legs: the aggregate once the tie is over. Winner's score first, as in ping pong. */
+    var sc=set.fmt===2&&M.done?M.agg:[S.a,S.b], f=w===1?[sc[1],sc[0]]:[sc[0],sc[1]], s=$("ovS");s.innerHTML="";
+    s.appendChild(numBox("",f[0]));s.appendChild(el("span","dash","–"));s.appendChild(numBox("lo",f[1]));
+    s.setAttribute("aria-label","Final score "+f[0]+" to "+f[1]);
+    var g=$("ovG");g.innerHTML="";
+    if(set.fmt===3&&!dr)for(var i=0;i<2;i++)g.appendChild(el("i",i<M.w[w]?"on":null));
+    var ag=M.agg, v=vsOf(sel[0],sel[1]);
+    $("ovM").textContent=S.pen?"Penalties "+Math.max(S.pa,S.pb)+"–"+Math.min(S.pa,S.pb)
+      :set.fmt===2&&M.done?"Aggregate "+(dr?ag[0]+"–"+ag[1]:ag[w]+"–"+ag[1-w])
+      :set.fmt===3?(M.done?"Match "+M.w[w]+"–"+M.w[1-w]:M.w[0]===M.w[1]?"Match tied "+M.w[0]+"–"+M.w[1]:nm[M.w[0]>M.w[1]?0:1]+" leads "+Math.max(M.w[0],M.w[1])+"–"+Math.min(M.w[0],M.w[1]))
+      :leg1?"2nd leg next":"Head to head";
+    $("ovH").textContent=nm[0]+" "+v.r[0]+"–"+v.r[1]+" "+nm[1]+(v.d?" · "+v.d+(v.d===1?" draw":" draws"):"");
+    $("ovNext").textContent=M.done?(set.fmt===1?"Play again":"Rematch"):set.fmt===2?"2nd leg":"Next game";
+    $("ovUndo").textContent="Undo full time";
+    fitWin();
+  }
   function fillOver(){
+    if(FC()){fillOverFc();return;}
+    $("ovUndo").textContent="Undo point";
     var w=winner();
     if(w<0)return;
     var nm=names(), hi=Math.max(S.a,S.b), lo=Math.min(S.a,S.b), m0=M.w[0], m1=M.w[1], match=set.bo>1, done=match&&M.done;
@@ -1100,7 +1284,7 @@
   function openOver(party){
     if(!$("menu").hidden||!$("setup").hidden||!$("picker").hidden||!$("stats").hidden||!$("settings").hidden)return;
     show("over","#ovNext");fillOver();edge("over");
-    if(party)confetti(set.bo>1&&M.done);
+    if(party)confetti(FC()?set.fmt>1&&M.done:set.bo>1&&M.done);
   }
   function closeOver(){hide("over");stopConfetti();$("ovFire").removeAttribute("data-n");}
 
@@ -1163,7 +1347,7 @@
   function setupNote(t){$("setupNote").textContent=t;clearTimeout(snoteT);if(t)snoteT=setTimeout(function(){$("setupNote").textContent="";},3500);}
   function pickNote(t){$("pickNote").textContent=t;clearTimeout(pnT);if(t)pnT=setTimeout(function(){$("pickNote").textContent="";},3500);}
   function openSetup(){
-    su={sel:[sel[0],sel[1]],first:"vol",bo:set.bo,pts:set.pts,every:set.every};
+    su={sel:[sel[0],sel[1]],first:"vol",bo:set.bo,pts:set.pts,every:set.every,kind:GK,fmt:set.fmt,dec:set.dec,c:FC()&&both()?[CL[0],CL[1]]:[lastClub(sel[0]),lastClub(sel[1])]};
     setupNote(locked()?"Starting a new match ends the current one.":"");
     renderSetup();show("setup","#start");$("setup").scrollTop=0;
   }
@@ -1171,12 +1355,19 @@
   function setupOk(){return !!(su&&DB.players[su.sel[0]]&&DB.players[su.sel[1]]&&su.sel[0]!==su.sel[1]);}
   /* Picking the other side's player swaps the two sides. */
   function pickSetup(i,id){
-    if(su.sel[1-i]===id)su.sel[1-i]=su.sel[i];
+    if(su.sel[1-i]===id){su.sel[1-i]=su.sel[i];var c=su.c[i];su.c[i]=su.c[1-i];su.c[1-i]=c;}
+    else if(su.sel[i]!==id)su.c[i]=lastClub(id);
     su.sel[i]=id;renderSetup();
   }
-  function byWins(){return pl().sort(function(x,y){return y.wins-x.wins||x.name.localeCompare(y.name);});}
+  /* Wins in the game being looked at: ping pong keeps a lifetime count, FC counts its saved games. */
+  function pw(p){return kind()==="fc"?record(p.id).w:p.wins;}
+  function byWins(){return pl().map(function(p){p.wins=pw(p);return p;}).sort(function(x,y){return y.wins-x.wins||x.name.localeCompare(y.name);});}
   function winsTxt(n){return n+(n===1?" win":" wins");}
-  function pinfo(p){var r=record(p.id),n=r.w+r.l;return winsTxt(p.wins)+(n?" · "+Math.round(r.w/n*100)+"%":"");}
+  function pinfo(p){
+    var r=record(p.id),n=r.w+r.l+r.d;
+    if(kind()==="fc")return n?r.w+"W "+r.d+"D "+r.l+"L":"No games yet";
+    return winsTxt(p.wins)+(n?" · "+Math.round(r.w/n*100)+"%":"");
+  }
   function renderSetup(){
     if(!su)return;
     var ps=byWins();
@@ -1187,7 +1378,7 @@
     [0,1].forEach(function(i){
       var c=$("pc"+i), p=DB.players[su.sel[i]];
       /* Player records have no id field: give pinfo/streak the one from the selection. */
-      if(p)p={id:su.sel[i],name:p.name,wins:p.wins};
+      if(p){p={id:su.sel[i],name:p.name,wins:p.wins};p.wins=pw(p);}
       c.style.setProperty("--pc",HEX[uc[i]]);c.classList.toggle("dk",uc[i]==="black");
       c.querySelector(".who small").textContent=capw(uc[i])+" side";
       c.querySelector(".av").textContent=p?initials(p.name):"+";
@@ -1205,14 +1396,22 @@
       var v=vsOf(su.sel[0],su.sel[1]), tot=v.r[0]+v.r[1];
       $("shT").textContent=leadText(n0,n1,v.r);
       var g=v.last;
-      if(g){var gw=g.a>g.b?0:1, d=dayLabel(g.t).toLowerCase();
-        $("shS").textContent="Last: "+gname(g,gw)+" won "+Math.max(g.a,g.b)+"–"+Math.min(g.a,g.b)+" "+(/^(today|yesterday)$/.test(d)?d:"on "+dayLabel(g.t));}
+      if(g){var lw=gw(g), d=dayLabel(g.t).toLowerCase(), when=" "+(/^(today|yesterday)$/.test(d)?d:"on "+dayLabel(g.t));
+        $("shS").textContent=lw<0?"Last: drew "+g.a+"–"+g.b+when:"Last: "+gname(g,lw)+" won "+Math.max(g.a,g.b)+"–"+Math.min(g.a,g.b)+(g.x&&g.x.pa!=null&&g.a===g.b?" on pens":"")+when;}
       else $("shS").textContent="No games between them yet";
       $("shA").style.width=(tot?v.r[0]/tot*100:50)+"%";$("shB").style.width=(tot?v.r[1]/tot*100:50)+"%";
       $("shA").style.background=HEX[uc[0]];$("shB").style.background=HEX[uc[1]];
     }
     /* Rule cards: each shows its choice; dots show how many choices there are and which is on. */
-    $("setup").querySelectorAll(".rc").forEach(function(c){
+    var fc=su.kind==="fc";
+    $("setup").classList.toggle("fc",fc);
+    $("kindSeg").querySelectorAll("button").forEach(function(b){var on=b.getAttribute("data-kind")===su.kind;b.classList.toggle("on",on);b.setAttribute("aria-checked",String(on));});
+    [0,1].forEach(function(i){
+      var nn=pname(su.sel[i]);$("clubL"+i).textContent=nn?nn+"’s club":"Club";
+      var inp=$("club"+i);if(document.activeElement!==inp)inp.value=su.c[i]||"";
+    });
+    $("setupH2h").hidden=!ok;
+    $("setup").querySelectorAll(".rc[data-k]").forEach(function(c){
       var k=c.getAttribute("data-k"), o=ruleOpts(k,n0,n1), ix=ruleIx(k,o), b=c.querySelector("b"), d=c.querySelector(".rd");
       if(b.textContent!==o[ix][1]){
         if(b.textContent&&c._tap){b.classList.remove("bump");void b.offsetWidth;b.classList.add("bump");}
@@ -1266,10 +1465,16 @@
   }
   /* New match rules as cards (as in the mockup): a tap moves to the next choice. First serve is
      the first-side player, a volley for serve (default), or the second-side player. */
-  var RULES={bo:[[1,"Single game"],[3,"Best of 3"],[5,"Best of 5"]],pts:[[11,"11 points"],[21,"21 points"]],every:[[1,"Every point"],[2,"2 points"],[5,"5 points"]]};
+  var RULES={bo:[[1,"Single game"],[3,"Best of 3"],[5,"Best of 5"]],pts:[[11,"11 points"],[21,"21 points"]],every:[[1,"Every point"],[2,"2 points"],[5,"5 points"]],
+    /* FC: format and what a level score at full time leads to. */
+    fmt:[[1,"Single match"],[3,"Best of 3"],[2,"Two legs"]],dec:[["none","Draw"],["etp","ET + pens"],["pen","Pens"]]};
   function ruleOpts(k,n0,n1){return k==="first"?[[0,n0],["vol","Volley"],[1,n1]]:RULES[k];}
   function ruleIx(k,o){for(var q=0;q<o.length;q++)if(String(o[q][0])===String(su[k]))return q;return 0;}
-  $("setup").querySelectorAll(".rc").forEach(function(c){
+  $("kindSeg").querySelectorAll("button").forEach(function(b){
+    b.addEventListener("click",function(){if(!su)return;su.kind=b.getAttribute("data-kind");renderSetup();});
+  });
+  [0,1].forEach(function(i){$("club"+i).addEventListener("input",function(){if(su)su.c[i]=this.value;});});
+  $("setup").querySelectorAll(".rc[data-k]").forEach(function(c){
     c.addEventListener("click",function(){
       if(!su)return;
       var k=c.getAttribute("data-k"), o=ruleOpts(k,"",""), ix=ruleIx(k,o);
@@ -1286,6 +1491,7 @@
     $("setupNew").value="";$("setupAdd").hidden=$("setupSw").hidden=true;$("setupNew").blur();
     pickSetup(pickSide,id);closePicker();setupNote("Added "+v+".");
   });
+  function clubName(v){return String(v||"").replace(/[\u0000-\u001f\u007f]/g,"").replace(/\s+/g," ").trim().slice(0,24);}
   /* Start match: the small table on New match grows into the court. The court is drawn full size,
      then scaled down onto the small table's spot and springs open (transform only, so it stays on the
      compositor and smooth); a copy of New match fades out under it, and the names, scores and net
@@ -1320,10 +1526,19 @@
     if(!setupOk())return;
     var gr=growPrep();
     sel=[su.sel[0],su.sel[1]];saveSel();
-    set.bo=su.bo;set.pts=su.pts;set.every=su.every;saveSet();
+    GK=su.kind==="fc"?"fc":"pp";lset(K("ppkind"),GK);
+    set.bo=su.bo;set.pts=su.pts;set.every=su.every;
+    if(FC()){set.fmt=su.fmt;set.dec=su.dec;CL=[clubName(su.c[0]),clubName(su.c[1])];}
+    saveSet();
     M=newM();
     var f=su.first;
     closeSetup();
+    if(FC()){
+      if(gr)growFrom(gr.r,gr.g);
+      newGame(0,true);listen();
+      say(lang==="he"?"משחק חדש. פתיחה.":"New match. Kick-off.");
+      return;
+    }
     /* Start the mic inside this tap (iPhone only lets the mic start from a tap), once the new game exists. */
     if(gr)growFrom(gr.r,gr.g);
     if(f==="vol"){startVol();listen();return;}
@@ -1334,7 +1549,7 @@
 
   /* ---------- Stats: ranking, versus, history, players ---------- */
   var tab="rank", vsSel=[null,null], pnote="", pnoteT=null, addCol="", colOpen=null;
-  function openStats(t){if(t)tab=t;renderStats();show("stats","[data-close]");$("stats").scrollTop=0;}
+  function openStats(t){if(t)tab=t;SK=GK;renderStats();show("stats","[data-close]");$("stats").scrollTop=0;}
   function openSettings(){syncSettings();show("settings","[data-close]");$("settings").scrollTop=0;}
   document.querySelectorAll("[data-tab]").forEach(function(b){
     b.addEventListener("click",function(){tab=b.getAttribute("data-tab");renderStats();$("stats").scrollTop=0;});
@@ -1343,18 +1558,32 @@
   function renderStats(){
     document.querySelectorAll("[data-tab]").forEach(function(b){var on=b.getAttribute("data-tab")===tab;b.classList.toggle("on",on);b.setAttribute("aria-selected",String(on));});
     var body=$("tabBody");body.innerHTML="";
-    ({rank:renderRank,vs:renderVs,hist:renderHist,players:renderPlayers})[tab](body);
+    /* Ping pong / FC 27: which game the Ranking, Versus and History tabs count (once FC has been played). */
+    if(tab!=="players"&&(GK==="fc"||DB.games.some(function(g){return g.kind==="fc";}))){
+      var sg=el("div","seg kseg");sg.setAttribute("role","radiogroup");sg.setAttribute("aria-label","Game");
+      [["pp","Ping pong"],["fc","FC 27"]].forEach(function(k){
+        var b=el("button",SK===k[0]?"on":null,k[1]);b.type="button";b.setAttribute("role","radio");b.setAttribute("aria-checked",String(SK===k[0]));
+        b.addEventListener("click",function(){SK=k[0];renderStats();});sg.appendChild(b);
+      });
+      body.appendChild(sg);
+    }
+    VK=tab==="players"?null:SK;
+    try{({rank:renderRank,vs:renderVs,hist:renderHist,players:renderPlayers})[tab](body);}finally{VK=null;}
   }
-  /* Wins (true) and losses of a player's last five games, oldest first. */
+  /* A player's last five games, oldest first: 1 win, 0 loss, -1 draw (FC). */
   function form(id){
     var r=[];
-    for(var k=0;k<DB.games.length&&r.length<5;k++){var g=DB.games[k];if(g.p1!==id&&g.p2!==id)continue;r.push((g.a>g.b?g.p1:g.p2)===id);}
+    var gs=G();
+    for(var k=0;k<gs.length&&r.length<5;k++){var g=gs[k];if(g.p1!==id&&g.p2!==id)continue;var w=wid(g);r.push(w===id?1:w?0:-1);}
     return r.reverse();
   }
   var CROWN='<svg class="i crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>';
   function renderRank(body){
-    var ps=pl().map(function(p){var r=record(p.id),n=r.w+r.l;p.gw=r.w;p.gl=r.l;p.rate=n?r.w/n:0;p.n=n;return p;})
-      .sort(function(x,y){return y.wins-x.wins||y.rate-x.rate||x.name.localeCompare(y.name);});
+    /* FC is a league table: 3 points a win, 1 a draw, then goal difference and goals scored. */
+    var fc=kind()==="fc";
+    var ps=pl().map(function(p){var r=record(p.id),n=r.w+r.l+r.d;p.gw=r.w;p.gl=r.l;p.gd=r.d;p.rate=n?r.w/n:0;p.n=n;p.dif=r.gf-r.ga;p.gf=r.gf;if(fc)p.wins=3*r.w+r.d;return p;})
+      .sort(fc?function(x,y){return y.wins-x.wins||y.dif-x.dif||y.gf-x.gf||x.name.localeCompare(y.name);}
+        :function(x,y){return y.wins-x.wins||y.rate-x.rate||x.name.localeCompare(y.name);});
     if(!ps.length){body.appendChild(emptyCard(dbState==="ready"?"No players yet.":dbMsg()+"."));return;}
     if(ps.length>1){
       var pod=el("div","podium");pod.setAttribute("aria-hidden","true");
@@ -1363,7 +1592,7 @@
         if(p){
           if(!k){var cw=el("span");cw.innerHTML=CROWN;d.appendChild(cw.firstChild);}
           d.appendChild(av(p.name,null,pcolor(p.id)));d.appendChild(el("b",null,p.name));
-          var bk=el("div","blk");bk.appendChild(el("strong",null,p.wins));bk.appendChild(el("span",null,p.wins===1?"win":"wins"));d.appendChild(bk);
+          var bk=el("div","blk");bk.appendChild(el("strong",null,p.wins));bk.appendChild(el("span",null,fc?(p.wins===1?"point":"pts"):p.wins===1?"win":"wins"));d.appendChild(bk);
         }
         pod.appendChild(d);
       });
@@ -1374,17 +1603,17 @@
       var r=el("div","li"+(i===0&&p.wins>0?" top":"")+(p.id===flashId?" flash":""));
       r.appendChild(el("span","rk",i+1));r.appendChild(av(p.name,null,pcolor(p.id)));
       var m=el("div","m");m.appendChild(el("b",null,p.name));
-      m.appendChild(el("span",null,p.n?p.gw+"–"+p.gl+" · "+Math.round(p.rate*100)+"%":"No games yet"));
+      m.appendChild(el("span",null,!p.n?"No games yet":fc?p.n+" played · "+p.gw+"W "+p.gd+"D "+p.gl+"L · GD "+(p.dif>0?"+":"")+p.dif:p.gw+"–"+p.gl+" · "+Math.round(p.rate*100)+"%"));
       var f=form(p.id);
-      if(f.length){var fm=el("div","form");f.forEach(function(x){fm.appendChild(el("i",x?null:"l"));});m.appendChild(fm);}
+      if(f.length){var fm=el("div","form");f.forEach(function(x){fm.appendChild(el("i",x>0?null:x<0?"d":"l"));});m.appendChild(fm);}
       r.appendChild(m);r.appendChild(el("span","w",p.wins));
-      var fw=f.filter(Boolean).length;
-      r.setAttribute("aria-label",(i+1)+". "+p.name+", "+winsTxt(p.wins)+(f.length?", won "+fw+" of the last "+f.length:""));
+      var fw=f.filter(function(x){return x>0;}).length;
+      r.setAttribute("aria-label",(i+1)+". "+p.name+", "+(fc?p.wins+" points":winsTxt(p.wins))+(f.length?", won "+fw+" of the last "+f.length:""));
       list.appendChild(r);
     });
     flashId=null;
     body.appendChild(list);
-    body.appendChild(el("div","cap","Ranked by wins, then win rate. Bars show the last 5 games: green is a win."));
+    body.appendChild(el("div","cap",fc?"3 points for a win, 1 for a draw, then goal difference. Bars show the last 5 games: green a win, gray a draw.":"Ranked by wins, then win rate. Bars show the last 5 games: green is a win."));
   }
   function playerSelect(i,cls){
     var box=el("div","pp "+cls), s=el("select"), ps=pl();
@@ -1399,30 +1628,38 @@
     return box;
   }
   function gameRow(g,label){
-    var r=el("div","gl"), w=g.a>g.b?0:1, s=el("span","s");
+    var r=el("div","gl"), w=gw(g), s=el("span","s"), x=g.x||{};
     r.appendChild(el("span","d",label));
-    var a=el("span",w===0?null:"lo",gname(g,0)), b=el("span",w===1?null:"lo",gname(g,1));
+    var a=el("span",w===1?"lo":null,gname(g,0)), b=el("span",w===0?"lo":null,gname(g,1));
     s.appendChild(a);s.appendChild(el("b",null,g.a+" – "+g.b));s.appendChild(b);
     r.appendChild(s);
+    /* FC: penalties, extra time and the clubs under the score. */
+    var ex=[];
+    if(x.c1||x.c2)ex.push((x.c1||"?")+" v "+(x.c2||"?"));
+    if(x.pa!=null)ex.push("pens "+x.pa+"–"+x.pb);else if(x.et)ex.push("after extra time");
+    if(ex.length){var box=el("div","gx");box.appendChild(r);box.appendChild(el("div","gc",ex.join(" · ")));return box;}
     return r;
   }
   /* One match in History: match score, then each game in order. gs is oldest first. */
   function matchRow(m,gs){
-    var w=[0,0];gs.forEach(function(g){w[g.a>g.b?0:1]++;});
-    var need=(m.bo+1)/2, done=w[0]>=need||w[1]>=need, mw=w[0]>w[1]?0:1, g0=gs[gs.length-1];
+    /* FC two legs (bo 2): aggregate goals, then the second leg's penalties. */
+    var w=[0,0], ag=[0,0];gs.forEach(function(g){var x=gw(g);if(x>=0)w[x]++;ag[0]+=g.a;ag[1]+=g.b;});
+    var need=(m.bo+1)/2, done=w[0]>=need||w[1]>=need, mw=w[0]>w[1]?0:1, g0=gs[gs.length-1], two=m.bo===2;
+    if(two){var lx=g0.x||{};done=gs.length>=2;mw=ag[0]!==ag[1]?(ag[0]>ag[1]?0:1):lx.pa!=null&&lx.pa!==lx.pb?(lx.pa>lx.pb?0:1):-1;w=ag;}
     var live=!done&&m.id===M.id&&!M.done;
     var box=el("div","gm"), r=el("div","gl"), s=el("span","s");
     r.appendChild(el("span","d",timeLabel(g0.t)));
-    s.appendChild(el("span",done&&mw!==0?"lo":null,gname(g0,0)));
+    s.appendChild(el("span",done&&mw===1?"lo":null,gname(g0,0)));
     s.appendChild(el("b",null,w[0]+" – "+w[1]));
-    s.appendChild(el("span",done&&mw!==1?"lo":null,gname(g0,1)));
+    s.appendChild(el("span",done&&mw===0?"lo":null,gname(g0,1)));
     r.appendChild(s);box.appendChild(r);
     var sub=el("div","mg");
-    var mk=el("span","mk","Best of "+m.bo);if(!done)mk.appendChild(el("i",null,live?"Playing":"Not finished"));sub.appendChild(mk);
+    var lp=g0.x&&g0.x.pa!=null&&two&&ag[0]===ag[1]?" · pens "+g0.x.pa+"–"+g0.x.pb:"";
+    var mk=el("span","mk",two?"Two legs, aggregate"+lp:"Best of "+m.bo);if(!done)mk.appendChild(el("i",null,live?"Playing":"Not finished"));sub.appendChild(mk);
     var ul=el("span","ms");
     gs.forEach(function(g,i){
       var c=el("span",null);c.setAttribute("aria-label","Game "+(i+1)+": "+g.a+" to "+g.b);
-      c.appendChild(el(g.a>g.b?"b":"i",null,String(g.a)));c.appendChild(document.createTextNode("–"));c.appendChild(el(g.b>g.a?"b":"i",null,String(g.b)));
+      var gx=gw(g);c.appendChild(el(gx===0?"b":"i",null,String(g.a)));c.appendChild(document.createTextNode("–"));c.appendChild(el(gx===1?"b":"i",null,String(g.b)));
       ul.appendChild(c);
     });
     sub.appendChild(ul);box.appendChild(sub);
@@ -1449,9 +1686,10 @@
     a.style.width=(tot?v.r[0]/tot*100:0)+"%";b.style.width=(tot?v.r[1]/tot*100:0)+"%";
     a.style.background=HEX[vc[0]];b.style.background=HEX[vc[1]];
     sp.appendChild(a);sp.appendChild(b);card.appendChild(sp);
-    card.appendChild(el("div","vsum",tot?leadText(n0,n1,v.r)+" · "+tot+(tot===1?" game":" games"):"No games between them yet"));
+    var all=tot+v.d;
+    card.appendChild(el("div","vsum",all?leadText(n0,n1,v.r)+(v.d?" · "+v.d+(v.d===1?" draw":" draws"):"")+" · "+all+(all===1?" game":" games"):"No games between them yet"));
     body.appendChild(card);
-    var gs=DB.games.filter(function(g){return (g.p1===vsSel[0]&&g.p2===vsSel[1])||(g.p1===vsSel[1]&&g.p2===vsSel[0]);}).slice(0,20);
+    var gs=G().filter(function(g){return (g.p1===vsSel[0]&&g.p2===vsSel[1])||(g.p1===vsSel[1]&&g.p2===vsSel[0]);}).slice(0,20);
     if(gs.length){
       body.appendChild(el("div","dayh","Recent games"));
       var c2=el("div","card");gs.forEach(function(g){c2.appendChild(gameRow(g,dayLabel(g.t).replace("Yesterday","Yest.")));});
@@ -1459,10 +1697,11 @@
     }
   }
   function renderHist(body){
-    if(!DB.games.length){body.appendChild(emptyCard("Finished games appear here."));return;}
+    var GS=G();
+    if(!GS.length){body.appendChild(emptyCard("Finished games appear here."));return;}
     /* Games of one best-of-3/5 match (same match id and players, next to each other) form one entry. */
     var items=[], last=null;
-    DB.games.slice(0,150).forEach(function(g){
+    GS.slice(0,150).forEach(function(g){
       var m=mOf(g);
       if(m&&last&&last.m&&last.m.id===m.id&&last.gs[0].p1===g.p1&&last.gs[0].p2===g.p2)last.gs.push(g);
       else{last={m:m,gs:[g]};items.push(last);}
@@ -1473,7 +1712,7 @@
       if(d!==day){day=d;body.appendChild(el("div","dayh",d));card=el("div","card");body.appendChild(card);}
       card.appendChild(it.m?matchRow(it.m,it.gs.slice().reverse()):gameRow(g,timeLabel(g.t)));
     });
-    if(DB.games.length>150)body.appendChild(el("div","cap","Showing the latest 150 of "+DB.games.length+" games."));
+    if(GS.length>150)body.appendChild(el("div","cap","Showing the latest 150 of "+GS.length+" games."));
   }
   function pNote(t){pnote=t;var n=$("pnote");if(n)n.textContent=t;clearTimeout(pnoteT);pnoteT=setTimeout(function(){pnote="";var m=$("pnote");if(m)m.textContent="";},3000);}
   var pInv=null;
@@ -1869,7 +2108,7 @@
     wake:/^(ping|pings|pinged|pinging|pink|pinks|bing|pin|pins|king|being|thing|ding|ting|peng|pang|sing)$/,
     red:/^(red|reds|read|rad|redd|rid|ret|rhett|wed)$/,
     black:/^(black|blacks|block|blocks|back|blak|blac|plaque|plack|blank|flack)$/,
-    point:/^(point|points|pointe|pointed|joint|pint|paint|appoint)$/,
+    point:/^(point|points|pointe|pointed|joint|pint|paint|appoint|goal|goals)$/,
     serve:/^(serve|serves|served|serving|service|server|servers|surf|surfs|serf)$/,
     nw:/^(new|knew|nu)$/, game:/^(game|games|gain)$/,
     /* Small words allowed inside a command without "ping": "point for red". */
@@ -1923,7 +2162,7 @@
      Only command words heard with confidence >= VCONF count ("ping" at any confidence: on its own
      it only wakes the mic); every other word becomes "~". No ping-like extras (pink, thing): they took
      "ping" away. */
-  var VCMD=["ping","point","serve","serves","new","game","red","black","blue","green","purple","orange","aqua","for","the","to"];
+  var VCMD=["ping","point","goal","serve","serves","new","game","red","black","blue","green","purple","orange","aqua","for","the","to"];
   var VWORDS=VCMD.concat(["[unk]","undo","ready","bread","head","said","bed","back","blank","do","you","no","know","and","under","into",
     "same","name","came","paint","joint","nerve","server","service","a","i","it","is","that","what",
     "was","yes","nice","shot","out","ball","net","one","two","good","go","on","come","let","score","table","great","in","of","my","your","again"]);
@@ -2104,8 +2343,9 @@
     if(p.a==="point"){
       if(S.over){notice(set.ping?"Game over. Say “ping, new game”":"Game over. Say “new game”");return;}
       if(!both()){notice("Choose two players first");return;}
-      notice("Heard: point "+cn);point(p.c);return;
+      notice((FC()?"Heard: goal ":"Heard: point ")+cn);point(p.c);return;
     }
+    if(FC()){notice("No serve in FC");return;}
     if(S.over||S.a+S.b>0){
       notice("Serve can only be chosen at 0–0");
       say(lang==="he"?"את ההגשה בוחרים רק באפס אפס.":"Serve can only be chosen at zero all.");
