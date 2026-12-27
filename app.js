@@ -10,7 +10,7 @@
   /* ---------- Per-phone settings (ppset) ---------- */
   /* set.ping ("Say “ping” first") was removed at the user's request (Dec 2026): it stays false, so
      commands work alone; a spoken "ping" before them is still understood. */
-  var set={pts:11,every:5,wake:true,cmd:true,ping:false,one:true,hear:false,bo:1,theme:"system",eng:"web",flip:false};
+  var set={pts:11,every:5,wake:true,cmd:true,ping:false,one:true,hear:false,bo:1,theme:"system",eng:"vosk",flip:false};
   var ss=lj("ppset",null);
   if(ss){
     if(ss.pts===21)set.pts=21;
@@ -21,7 +21,7 @@
     if(ss.one===false)set.one=false;
     if(ss.bo===3||ss.bo===5)set.bo=ss.bo;
     if(ss.theme==="dark"||ss.theme==="light")set.theme=ss.theme;
-    if(ss.eng==="vosk")set.eng="vosk";
+    /* The voice engine setting was removed (Dec 2026): Vosk always, the phone's engine only where Vosk can't run. */
     if(ss.flip===true)set.flip=true;
   }
   function saveSet(){lset("ppset",JSON.stringify(set));}
@@ -825,7 +825,7 @@
     sel.value=vcPick[lang]&&cur&&cur.voiceURI===vcPick[lang]?cur.voiceURI:"";
     $("vcName").textContent=cur?vLabel(cur).split(" · ")[0]+(sel.value?"":" (auto)"):"";
     var good=vs.some(function(v){return /premium|enhanced/i.test(v.name);});
-    $("vch").textContent=good?"":(/iPhone|iPad|Macintosh/.test(navigator.userAgent)?"For a more natural voice, download an Enhanced or Premium "+(lang==="he"?"Hebrew":"English")+" voice in the phone’s Settings › Accessibility › Read & Speak › Voices (on older iOS: Spoken Content).":"");
+    $("vch").textContent=good?"":(/iPhone|iPad|Macintosh/.test(navigator.userAgent)?"Get a Premium voice in iPhone Settings":"");
   }
   if(window.speechSynthesis){
     syncVoices();
@@ -1788,16 +1788,18 @@
       sg.querySelectorAll("button").forEach(function(b){
         var on=b.getAttribute("data-v")===String(set[k]);
         b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));
-        b.disabled=lk&&k!=="theme"&&k!=="eng"&&!on;
+        b.disabled=lk&&k!=="theme"&&!on;
       });
     });
     $("lockn").hidden=!lk;
     var tv={voice:voiceOn,cmd:set.cmd,wake:set.wake,one:set.one,hear:set.hear};
     document.querySelectorAll("button.tg[data-t]").forEach(function(b){var on=!!tv[b.getAttribute("data-t")];b.classList.toggle("on",on);b.setAttribute("aria-checked",String(on));});
-    $("cmdh").textContent=denied?"Microphone access is blocked. Allow it for this site in your browser settings, then turn this off and on.":(set.ping?"Say “ping”, then a command.":"Say a command, like “point red”.")+" Starts with your first tap.";
+    $("cmdh").textContent=denied?"Mic blocked in browser settings":useVosk()&&vk.st==="load"?"Loading voice model…":useVosk()&&vk.st==="fail"?"Voice model failed":"Say a name or color";
+    var pn=[pname(sel[0])||"Player 1",pname(sel[1])||"Player 2"];
+    document.querySelectorAll("#cmdList .pn0").forEach(function(x){x.textContent=pn[0];});
+    document.querySelectorAll("#cmdList .pn1").forEach(function(x){x.textContent=pn[1];});
     $("cmdList").classList.toggle("noone",!set.one);
     $("oneRow").hidden=$("hearRow").hidden=!canCmd()||!set.cmd;
-    $("engRow").hidden=!VS||!set.cmd;$("engh").textContent=engTxt();
     var sy=$("sync");sy.textContent=syncTxt;sy.classList.toggle("ok",syncTxt==="Synced");
     /* Reset and Clear are for the hub's owners. */
     var own=isOwner();$("dangerBtn").hidden=!own;
@@ -1810,7 +1812,6 @@
     var sg=b.parentNode, k=sg.getAttribute("data-k"), v=b.getAttribute("data-v");
     if($("setup").contains(sg)){if(su){su[k]=+v;renderSetup();}return;}
     if(k==="theme"){set.theme=v;applyTheme();}
-    else if(k==="eng"){if(set.eng!==v){hush();set.eng=v;engReset();}}
     else{if(locked())return;set[k]=+v;}
     saveSet();syncSettings();render();
   });
@@ -1877,6 +1878,20 @@
     if(SC[0]!=="black"&&SC[1]!=="black"&&CW.black[k].test(w))return 1;
     return -1;
   }
+  /* Players' names work like their colors ("Dana", "point Dana", "Dana serves"): the first word of
+     each name, lowercase, letters only. Skipped when both names start with the same word. */
+  function nameKey(w){return String(w||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z]/g,"");}
+  function pnames(){
+    var a=[0,1].map(function(i){return nameKey(String(pname(sel[i])).split(/\s+/)[0]);});
+    return a[0]&&a[0]===a[1]?["",""]:a;
+  }
+  /* The side a word names, by color or by player name; -1 if none. */
+  function sideOf(w,strict){
+    var c=colorOf(w,strict);if(c>=0)return c;
+    var n=pnames(), k=nameKey(w);
+    if(k)for(var i=0;i<2;i++)if(n[i]&&(n[i]===k||n[i]+"s"===k))return i;
+    return -1;
+  }
   /* Words that end a command, so they count even before the engine has settled on them. */
   var LAST=[W.red,W.black,W.game,W.serve];
   var rec=null, recOn=false, armed=false, denied=false, started=false, needTap=false,
@@ -1887,7 +1902,7 @@
   var VS=typeof WebAssembly==="object"&&typeof Worker==="function"&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&!!(window.AudioContext||window.webkitAudioContext);
   function useVosk(){return VS&&set.eng==="vosk";}
   function canCmd(){return !!SR||VS;}
-  var vk={st:"",cl:null,rg:null,ms:null,src:null,pr:null,on:false,n:0,err:""};
+  var vk={st:"",cl:null,rg:null,ms:null,src:null,pr:null,on:false,n:0,err:"",names:[],key:""};
   /* Command words, then everyday words that sound like them or are said at the table: with only the
      commands to pick from, Vosk forced talk onto them ("ready" -> "red").
      Only command words heard with confidence >= VCONF count ("ping" at any confidence: on its own
@@ -1898,12 +1913,6 @@
     "same","name","came","paint","joint","nerve","server","service","a","i","it","is","that","what",
     "was","yes","nice","shot","out","ball","net","one","two","good","go","on","come","let","score","table","great","in","of","my","your","again"]);
   var VCONF=0.75;
-  function engTxt(){
-    if(!useVosk())return "Phone: the phone’s own speech engine.";
-    return {"":"Vosk test: a 40 MB voice model, downloaded once on your first tap. Works offline.",
-      load:"Loading the voice model…",ready:"Vosk ready.",fail:"Vosk failed: "+vk.err}[vk.st]||"";
-  }
-  function engReset(){awakeUntil=0;done={};if(vk.st==="fail")vk.st="";listen();}
   function vFail(m){vk.st="fail";vk.err=m||"unknown error";vStop();syncSettings();}
   function vLoad(){
     if(vk.st==="load"||vk.st==="ready")return;
@@ -1915,7 +1924,10 @@
   }
   function vRecog(){
     if(vk.rg)return vk.rg;
-    var rg=vk.rg=new vk.cl.KaldiRecognizer(actx.sampleRate,JSON.stringify(VWORDS));
+    /* The players' names join the command words (rebuilt when the players change). */
+    var nm=pnames().filter(function(x){return x&&VWORDS.indexOf(x)<0;});
+    vk.names=nm;vk.key=pnames().join(",");
+    var rg=vk.rg=new vk.cl.KaldiRecognizer(actx.sampleRate,JSON.stringify(VWORDS.concat(nm)));
     rg.setWords(true);
     /* Partial results only feed "Show what the mic hears": acting on them gave false points and
        undos, since Vosk changes its mind mid-phrase. Commands run on the final result of each
@@ -1924,9 +1936,10 @@
     rg.on("result",function(m){
       var r=m&&m.result, ws=(r&&r.result)||[];
       if(!ws.length)return;
-      var toks=ws.map(function(w){return VCMD.indexOf(w.word)>-1&&(+w.conf>=VCONF||w.word==="ping"||W.fill.test(w.word))?w.word:"~";});
+      var isC=function(x){return VCMD.indexOf(x)>-1||vk.names.indexOf(x)>-1;};
+      var toks=ws.map(function(w){return isC(w.word)&&(+w.conf>=VCONF||w.word==="ping"||W.fill.test(w.word))?w.word:"~";});
       /* Shown: sure command words, unsure ones with "?", anything else as "…". */
-      heardOne("v"+(vk.n++),ws.map(function(w,j){return toks[j]!=="~"?w.word:VCMD.indexOf(w.word)>-1?w.word+"?":"…";}).join(" ").replace(/…( …)+/g,"…"),true,toks);
+      heardOne("v"+(vk.n++),ws.map(function(w,j){return toks[j]!=="~"?w.word:isC(w.word)?w.word+"?":"…";}).join(" ").replace(/…( …)+/g,"…"),true,toks);
     });
     return rg;
   }
@@ -2022,7 +2035,7 @@
   }
   /* Without "ping", a bare color only counts said on its own, not inside a sentence
      ("the red ball was out"): the words around it must be commands or nothing. */
-  function cmdWord(w){return w==null||colorOf(w)>=0||[W.wake,W.point,W.serve,W.nw,W.game].some(function(re){return re.test(w);});}
+  function cmdWord(w){return w==null||sideOf(w)>=0||[W.wake,W.point,W.serve,W.nw,W.game].some(function(re){return re.test(w);});}
   function alone(toks,j){return cmdWord(toks[j-1])&&cmdWord(toks[j+1]);}
   /* Finds one command in toks[from..]; runs it and returns the index after it, else from. */
   function parse(toks,from,fin){
@@ -2030,14 +2043,14 @@
     var zero=!S.over&&S.a+S.b===0;
     for(var j=from;j<toks.length;j++){
       var w=toks[j], tail=!fin&&j===toks.length-1;
-      if(tail&&!LAST.some(function(re){return re.test(w);})&&colorOf(w)<0)break;
+      if(tail&&!LAST.some(function(re){return re.test(w);})&&sideOf(w)<0)break;
       if(W.wake.test(w)){
         p={};gap=0;woke=true;
         if(set.ping){awakeUntil=now+5000;lastAct=now;if(now-beepAt>1500){beepAt=now;beep();}micUi();}
         continue;
       }
       if(!p)continue;
-      var hit=true, ci=colorOf(w);
+      var hit=true, ci=sideOf(w);
       if(ci>=0)p.c=ci;
       else if(W.point.test(w))p.a="point";
       else if(W.serve.test(w))p.a="serve";
@@ -2048,7 +2061,7 @@
       /* One-word points: "red" or "black" alone scores. If "serves" or "point" follows,
          let that word finish the command; at 0-0 wait while the phrase is still coming,
          since "red serves" picks the server there. */
-      if(set.one&&p.c!=null&&!p.a&&!p.n&&(set.ping?woke:colorOf(w,true)===p.c&&alone(toks,j))){
+      if(set.one&&p.c!=null&&!p.a&&!p.n&&(set.ping?woke:sideOf(w,true)===p.c&&alone(toks,j))){
         var nx=toks[j+1];
         if(nx!=null){if(!(W.serve.test(nx)||W.point.test(nx))){p.a="point";run(p);return j+1;}}
         else if(fin||!zero){p.a="point";run(p);return j+1;}
@@ -2070,7 +2083,7 @@
       if(S.over)primary();else newGame(S.first);
       return;
     }
-    var cn=SC[p.c];
+    var cn=pname(sel[p.c])||SC[p.c];
     /* Volley for serve: "blue", "point blue" or "blue serves" gives that side the serve. */
     if(S.vol&&!S.over){if(!both())return;notice("Heard: "+cn+" serves");hist.push(snap());S.vol=false;pickServer(p.c);return;}
     if(p.a==="point"){
@@ -2129,6 +2142,8 @@
   setInterval(function(){
     if(awakeUntil&&Date.now()>awakeUntil){awakeUntil=0;notice("Didn’t catch that");}
     if(recOn&&!wantListen())hush();
+    /* New players: rebuild Vosk's word list so their names are understood. */
+    if(vk.rg&&vk.key!==pnames().join(",")){var was=vk.on;vStop();try{vk.rg.remove();}catch(e){}vk.rg=null;if(was)listen();}
     micUi();
   },1000);
   if(!canCmd()){$("cmdSec").hidden=true;$("cmdList").hidden=true;}
