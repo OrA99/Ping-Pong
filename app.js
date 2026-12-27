@@ -750,7 +750,7 @@
     $("status").textContent=st[0];
     $("statusSub").textContent=st[1];
     $("pill").classList.toggle("gp",st[2]==="gp");
-    /* Game point: the net bar turns gold too (with the gold table lines and the pill on that side). */
+    /* Game point: the net's status text turns gold (with the gold score tiles on that side). */
     $("pill").parentNode.classList.toggle("gp",st[2]==="gp");
     $("offBadge").hidden=!(dbState==="ready"&&(offline||netDown));
     $("undo").disabled=hist.length===0;

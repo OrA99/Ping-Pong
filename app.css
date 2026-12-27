@@ -91,9 +91,9 @@ html.app .half{--rr:max(6px,calc(var(--scr-r) - 12px))}
 #s2,html.swap #s1{padding:16px calc(var(--sr) + 16px) calc(var(--sb) + 12px) calc(var(--sl) + 16px)}
 #s2::after,html.swap #s1::after{inset:0 var(--sr) var(--sb) var(--sl);border-top-width:0;border-bottom-width:var(--lw);border-radius:0 0 var(--rr) var(--rr)}
 #s2 .cl,html.swap #s1 .cl{left:50%;width:2px;margin-left:-1px;top:0;bottom:var(--sb);right:auto;height:auto;margin-top:0}
-/* Game point (and the winner): the table lines turn gold and glow. */
-.half.gp,.half.win{--lw:4px}
-.half.gp::after,.half.win::after{border-color:var(--gold);box-shadow:0 0 18px rgba(255,207,74,.75),inset 0 0 18px rgba(255,207,74,.45)}
+/* The winner: the table lines turn gold and glow. */
+.half.win{--lw:4px}
+.half.win::after{border-color:var(--gold);box-shadow:0 0 18px rgba(255,207,74,.75),inset 0 0 18px rgba(255,207,74,.45)}
 /* Switch sides (menu): the second player on top (left in landscape). */
 html.swap{background:var(--tbl)}
 html.swap .court{flex-direction:column-reverse}
@@ -129,14 +129,27 @@ html.swap .court{flex-direction:column-reverse}
 .games i{width:22px;height:6px;border-radius:3px;background:rgba(255,255,255,.28);transition:background .3s}
 .games i:first-of-type{margin-left:4px}
 .games i.on{background:var(--gold)}
-/* Game point: a big gold pill in the middle of the foot that pops in and gently pulses. */
-.tag{display:none;position:absolute;left:0;right:0;top:50%;width:max-content;margin:-21px auto 0;align-items:center;gap:9px;height:42px;padding:0 18px 0 10px;
-  border-radius:999px;background:var(--gold);color:var(--ongold);font:800 18px var(--fd);letter-spacing:-.01em;
-  box-shadow:0 0 0 5px rgba(255,207,74,.3),0 10px 24px rgba(0,0,0,.28)}
-.tag::before{content:"";width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:inset -3px -3px 0 rgba(0,0,0,.08)}
-.half.gp .tag{display:inline-flex;animation:gpIn .6s var(--spr),gpPulse 1.4s ease-in-out .6s infinite}
-@keyframes gpIn{from{transform:scale(.3);opacity:0}}
-@keyframes gpPulse{50%{transform:scale(1.07)}}
+/* Game point / match point (design B of the game point mockups, refined, Dec 2026): one clear signal.
+   The leader's score tiles turn gold with navy digits and pop once on a spring; a quiet navy label
+   with gold text sits under them. No pulsing, the table lines stay white, the net stays navy. */
+.half .flip .whole,.half .flip .h{transition:background-color .35s ease}
+.half .flip b{transition:color .35s ease}
+.half.gp .flip{--c:var(--gold);box-shadow:0 0 0 max(2px,.01em) rgba(255,224,140,.65),0 0 .14em rgba(255,207,74,.38),0 .05em .14em rgba(0,0,0,.22)}
+.half.gp .flip b{color:var(--net)}
+.half.gp .flip .whole{background-image:linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,.08)),linear-gradient(rgba(120,80,0,.10),rgba(120,80,0,.16))}
+.half.gp .flip .t{background-image:linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,.08))}
+.half.gp .flip .b{background-image:linear-gradient(rgba(120,80,0,.10),rgba(120,80,0,.16))}
+.half.gp .flip::after{background:rgba(120,80,0,.38)}
+.half.gp .score .cards{animation:gpPop .62s var(--spr)}
+@keyframes gpPop{from{transform:scale(.9)}}
+.tag{display:none;position:absolute;left:0;right:0;top:50%;width:max-content;margin:-17px auto 0;align-items:center;gap:8px;height:34px;padding:0 15px 0 11px;
+  border-radius:999px;background:var(--net);color:var(--gold);font:800 16px var(--fd);letter-spacing:-.01em;
+  box-shadow:inset 0 0 0 1.5px rgba(255,207,74,.55),0 6px 16px rgba(0,0,0,.22)}
+.tag::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 3px rgba(255,207,74,.25)}
+.half.gp .tag{display:inline-flex;animation:gpIn .5s var(--spr) .12s both}
+/* Best of 3/5: the "Games" bars sit on the left of the foot, so the label moves to the right (where the side name was). */
+.foot:has(.games i) .tag{left:auto;margin-right:0}
+@keyframes gpIn{from{transform:translateY(6px) scale(.85);opacity:0}}
 .half.gp .side{visibility:hidden}
 /* Narrow phones: a smaller name tag and badge so the name keeps room next to "Won the volley?". */
 @media (max-width:380px){
@@ -178,10 +191,8 @@ html.swap .court{flex-direction:column-reverse}
 .mid .sub{color:#a9b8cd;font-weight:600;font-size:15px}
 .mid .sub:not(:empty)::before{content:" · "}
 .mid .kb::before{content:" · "}
-.bar.gp{background:var(--gold);color:var(--ongold)}
-.bar.gp .ib{background:rgba(0,0,0,.1);color:var(--ongold)}
-.bar.gp .mid .k,.bar.gp .mid .sub{color:rgba(26,18,4,.72)}
-.bar.gp .mid .s{font-size:21px}
+/* Game point in the net: the status ("Game point" / the player) in gold; the bar stays navy. */
+.bar.gp .mid .s{color:var(--gold)}
 .mic{flex:none;width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.22);transition:background .2s,box-shadow .2s,transform .2s}
 .mic.awake{background:var(--gold);box-shadow:0 0 0 4px rgba(255,207,74,.35);transform:scale(1.3)}
 .badge{flex:none;font:700 11px var(--fd);padding:2px 7px;border-radius:999px;background:var(--surf2);color:var(--muted)}
