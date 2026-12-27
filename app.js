@@ -739,6 +739,8 @@
     $("status").textContent=st[0];
     $("statusSub").textContent=st[1];
     $("pill").classList.toggle("gp",st[2]==="gp");
+    /* Game point: the net bar turns gold too (with the gold table lines and the pill on that side). */
+    $("pill").parentNode.classList.toggle("gp",st[2]==="gp");
     $("offBadge").hidden=!(dbState==="ready"&&(offline||netDown));
     $("undo").disabled=hist.length===0;
     if(!$("over").hidden)fillOver();
@@ -1160,7 +1162,7 @@
       var c=$("pc"+i), p=DB.players[su.sel[i]];
       /* Player records have no id field: give pinfo/streak the one from the selection. */
       if(p)p={id:su.sel[i],name:p.name,wins:p.wins};
-      c.style.background=HEX[uc[i]];c.classList.toggle("dk",uc[i]==="black");
+      c.style.background=HEX[uc[i]];c.style.setProperty("--pc",HEX[uc[i]]);c.classList.toggle("dk",uc[i]==="black");
       c.querySelector(".who small").textContent=capw(uc[i])+" side";
       c.querySelector(".av").textContent=p?initials(p.name):"+";
       var nb=c.querySelector(".who b"), st=p?streak(p.id):0;nb.textContent="";
@@ -1169,6 +1171,8 @@
       c.querySelector(".who > span").textContent=p?pinfo(p):"";
       c.setAttribute("aria-label",capw(uc[i])+" side: "+(p?p.name+", "+pinfo(p)+(st>=2?", "+streakTxt(st):""):"no player")+". Change player");
     });
+    /* The small table's top edge (behind the hub chip) is in the top half's color. */
+    $("mtbl").style.setProperty("--m0",HEX[uc[set.flip?1:0]]);
     var ok=setupOk(), n0=pname(su.sel[0])||capw(uc[0]), n1=pname(su.sel[1])||capw(uc[1]);
     var pc0=pcolor(su.sel[0]), clash=ok&&pc0&&pc0===pcolor(su.sel[1]);
     $("clashNote").textContent=clash?"Both play in "+capw(pc0)+": "+n1+" plays in "+capw(uc[1])+" this match.":"";
@@ -1246,14 +1250,46 @@
     $("setupNew").value="";$("setupAdd").hidden=$("setupSw").hidden=true;$("setupNew").blur();
     pickSetup(pickSide,id);closePicker();setupNote("Added "+v+".");
   });
+  /* Start match: the small table on New match grows into the court. The court is drawn full size,
+     then scaled down onto the small table's spot and springs open (transform only, so it stays on the
+     compositor and smooth); a copy of New match fades out under it, and the names, scores and net
+     contents pop in once it's open (.enter in app.css). Off with reduced motion. */
+  var SPRG=null;
+  function growFrom(r,ghost){
+    var c=$("court"), W=c.offsetWidth, H=c.offsetHeight;
+    if(ghost)ghost.animate([{opacity:1},{opacity:0}],{duration:260,delay:120,easing:"ease-out",fill:"forwards"}).onfinish=function(){ghost.remove();};
+    if(!r||!W||!H||!c.animate){c.classList.remove("grow");return;}
+    if(SPRG===null){var v=getComputedStyle(document.documentElement).getPropertyValue("--sprg").trim();SPRG=v||"cubic-bezier(.2,.9,.25,1)";}
+    var sx=r.width/W, sy=r.height/H, rad=24;
+    c.classList.add("grow","enter");
+    var a=c.animate([
+      {transform:"translate("+r.left+"px,"+r.top+"px) scale("+sx+","+sy+")",transformOrigin:"0 0",borderRadius:(rad/sx)+"px / "+(rad/sy)+"px"},
+      {transform:"translate(0,0) scale(1,1)",transformOrigin:"0 0",borderRadius:"0px / 0px"}
+    ],{duration:640,easing:SPRG});
+    a.onfinish=a.oncancel=function(){c.classList.remove("grow");};
+    clearTimeout(growFrom.t);growFrom.t=setTimeout(function(){c.classList.remove("enter");},1300);
+  }
+  function growPrep(){
+    if(calm||!document.body.animate)return null;
+    var t=$("pcs").getBoundingClientRect();
+    if(!t.width||!t.height)return null;
+    /* A still copy of New match (not reachable) to fade out while the real one is already closed. */
+    var g=$("setup").cloneNode(true);
+    /* Inner ids stay for its styles (#start); lookups by id still find the real screen, which comes first. */
+    g.removeAttribute("id");g.classList.add("ghost");g.setAttribute("aria-hidden","true");g.inert=true;
+    var st=$("setup").scrollTop;document.body.appendChild(g);g.scrollTop=st;
+    return {r:t,g:g};
+  }
   $("start").addEventListener("click",function(){
     if(!setupOk())return;
+    var gr=growPrep();
     sel=[su.sel[0],su.sel[1]];saveSel();
     set.bo=su.bo;set.pts=su.pts;set.every=su.every;saveSet();
     M=newM();
     var f=su.first;
     closeSetup();
     /* Start the mic inside this tap (iPhone only lets the mic start from a tap), once the new game exists. */
+    if(gr)growFrom(gr.r,gr.g);
     if(f==="vol"){startVol();listen();return;}
     newGame(f,true);listen();
     var n=names()[f];

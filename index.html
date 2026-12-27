@@ -45,8 +45,8 @@
 <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preload" href="fonts/BarlowCondensed-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/BarlowCondensed-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Manrope-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Manrope-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -66,6 +66,7 @@
 <!-- Court -->
 <main class="court" id="court">
   <section class="half" id="s1" role="button" tabindex="0" aria-label="Add point for red side">
+    <i class="cl" aria-hidden="true"></i>
     <div class="top"><span class="nm" id="nm1"><span class="nt">…</span><span class="stk"></span></span><span class="srv" aria-hidden="true"><b></b>Serving</span><span class="dots" id="dots1" aria-hidden="true"></span></div>
     <div class="score" id="a"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
     <div class="foot" aria-hidden="true"><div class="games" id="pips1"></div><span class="side">Red</span><span class="tag"></span></div>
@@ -80,6 +81,7 @@
     <button class="ib" id="menuBtn" aria-label="Menu" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   </div>
   <section class="half" id="s2" role="button" tabindex="0" aria-label="Add point for black side">
+    <i class="cl" aria-hidden="true"></i>
     <div class="top"><span class="nm" id="nm2"><span class="nt">…</span><span class="stk"></span></span><span class="srv" aria-hidden="true"><b></b>Serving</span><span class="dots" id="dots2" aria-hidden="true"></span></div>
     <div class="score" id="b"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
     <div class="foot" aria-hidden="true"><div class="games" id="pips2"></div><span class="side">Black</span><span class="tag"></span></div>
@@ -103,13 +105,16 @@
 <!-- New match -->
 <div class="screen" id="setup" hidden role="dialog" aria-modal="true" aria-labelledby="setupT">
   <div class="scr setup">
-    <div class="hd"><div class="ht"><button class="hubchip" type="button" id="setupHub" aria-label="Change hub"></button><h1 id="setupT">New match</h1></div><button class="ib" id="setupMenu" aria-label="Menu" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button></div>
-    <div class="colL">
-    <div class="pcs">
-      <button class="pc r" id="pc0" type="button"><span class="av"></span><span class="who"><small>Red side</small><b></b><span></span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-      <span class="vs" aria-hidden="true">VS</span>
-      <button class="pc k" id="pc1" type="button"><span class="av"></span><span class="who"><small>Black side</small><b></b><span></span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <div class="mtbl" id="mtbl">
+      <div class="mhd"><button class="hubchip" type="button" id="setupHub" aria-label="Change hub"></button><button class="ib" id="setupMenu" aria-label="Menu" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button></div>
+      <div class="pcs" id="pcs">
+        <button class="pc r" id="pc0" type="button"><span class="tagp"><span class="av"></span><span class="who"><small>Red side</small><b></b><span></span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+        <span class="vs" aria-hidden="true"></span>
+        <button class="pc k" id="pc1" type="button"><span class="tagp"><span class="av"></span><span class="who"><small>Black side</small><b></b><span></span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+      </div>
     </div>
+    <div class="colL">
+    <h1 id="setupT">Ready to play?</h1>
     <p class="cap" id="clashNote" aria-live="polite"></p>
     <div class="note" id="setupNote" aria-live="polite"></div>
     <div class="rec" id="setupH2h"><b id="shT"></b><span id="shS"></span><div class="split" aria-hidden="true"><i id="shA"></i><i id="shB"></i></div></div>

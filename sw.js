@@ -5,11 +5,10 @@
    - Files that never change (fonts, icons, lib/supabase.js 2.119.2): saved copy first.
    - Database calls (Supabase) and anything else: not touched.
    Bump VERSION when a fixed file (font, icon, lib/supabase.js) changes. */
-var VERSION = "wts-3";
+var VERSION = "wts-4";
 var SHELL = ["./", "index.html", "app.css", "app.js", "boot.js", "manifest.webmanifest"];
 var FIXED = [
-  "fonts/BarlowCondensed-600.woff2", "fonts/BarlowCondensed-700.woff2", "fonts/BarlowCondensed-800.woff2",
-  "fonts/Barlow-500.woff2", "fonts/Barlow-600.woff2", "fonts/Barlow-700.woff2",
+  "fonts/Manrope-500.woff2", "fonts/Manrope-600.woff2", "fonts/Manrope-700.woff2", "fonts/Manrope-800.woff2",
   "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "lib/supabase.js"
 ];
 /* Vosk voice engine (test): code saved on first use. Its 40 MB model is kept by the engine itself. */
