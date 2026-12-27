@@ -265,7 +265,9 @@ html.swap .court{flex-direction:column-reverse}
 .mi{display:flex;align-items:center;gap:14px;min-height:56px;padding:0 10px;border-radius:16px;font:600 17px var(--ft);width:100%}
 .mi:active,.mi:hover{background:var(--surf2)}
 .mi span:nth-of-type(2){flex:1}
-.ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;flex:none}
+/* Icon tiles: quiet, one tone in each theme (no rainbow squares). */
+.ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--surf2);color:var(--ink)}
+.sheet .ic{background:var(--bg)}
 .ic svg.i{width:18px;height:18px}
 
 .picker{height:calc(100% - max(60px,env(safe-area-inset-top) + 50px));max-height:none}
@@ -324,6 +326,19 @@ html.swap .pc:last-of-type{height:116px;padding-bottom:0}
 .pcs .vs{position:absolute;left:max(12px,calc(env(safe-area-inset-left) + 6px));right:max(12px,calc(env(safe-area-inset-right) + 6px));top:116px;height:12px;margin-top:-6px;
   border-radius:4px;background:var(--net);box-shadow:0 2px 6px rgba(0,0,0,.3);z-index:2;pointer-events:none}
 .setup h1{font:800 28px/1.1 var(--fd);letter-spacing:-.02em;margin-top:6px}
+/* Rules: a 2×2 grid of cards (label, choice, dots); a tap moves to the next choice and the new
+   choice pops in. */
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rc{position:relative;min-width:0;min-height:74px;border-radius:18px;background:var(--surf);box-shadow:var(--sh1);padding:12px 14px;text-align:left;
+  display:flex;flex-direction:column;justify-content:center;gap:3px;transition:transform .25s var(--spr)}
+.rc:active{transform:scale(.96)}
+.rc small{font:700 12px var(--ft);color:var(--muted);padding-right:30px}
+.rc b{display:block;font:800 18px/1.2 var(--fd);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc b.bump{animation:bump .45s var(--spr)}
+@keyframes bump{from{transform:translateY(7px) scale(.9);opacity:.2}}
+.rd{position:absolute;top:15px;right:14px;display:flex;gap:4px}
+.rd i{width:6px;height:6px;border-radius:50%;background:var(--line)}
+.rd i.on{background:var(--ink)}
 .rec{display:flex;flex-direction:column;padding:12px 14px;border-radius:18px;background:var(--surf);box-shadow:var(--sh1)}
 .rec b{font:800 16px var(--fd)}
 .rec span{font:500 13px var(--ft);color:var(--muted)}
@@ -338,6 +353,7 @@ html.swap .pc:last-of-type{height:116px;padding-bottom:0}
   html.swap .pc:last-of-type{height:96px}
   .pcs .vs{top:96px}
   .setup h1{font-size:24px;margin-top:2px}
+  .rc{min-height:64px;padding:10px 12px}
   .setup .lbl{margin-bottom:6px}
 }
 /* Two groups: table and record (left) and rules (right); stacked in portrait. */

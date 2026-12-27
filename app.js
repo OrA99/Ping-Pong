@@ -8,14 +8,15 @@
   function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
 
   /* ---------- Per-phone settings (ppset) ---------- */
-  var set={pts:11,every:5,wake:true,cmd:true,ping:true,one:true,hear:false,bo:1,theme:"system",eng:"web",flip:false};
+  /* set.ping ("Say “ping” first") was removed at the user's request (Dec 2026): it stays false, so
+     commands work alone; a spoken "ping" before them is still understood. */
+  var set={pts:11,every:5,wake:true,cmd:true,ping:false,one:true,hear:false,bo:1,theme:"system",eng:"web",flip:false};
   var ss=lj("ppset",null);
   if(ss){
     if(ss.pts===21)set.pts=21;
     if([1,2,5].indexOf(ss.every)>-1)set.every=ss.every;
     if(ss.wake===false)set.wake=false;
     if(ss.cmd===false)set.cmd=false;
-    if(ss.ping===false)set.ping=false;
     if(ss.hear===true)set.hear=true;
     if(ss.one===false)set.one=false;
     if(ss.bo===3||ss.bo===5)set.bo=ss.bo;
@@ -1185,13 +1186,17 @@
       $("shA").style.width=(tot?v.r[0]/tot*100:50)+"%";$("shB").style.width=(tot?v.r[1]/tot*100:50)+"%";
       $("shA").style.background=HEX[uc[0]];$("shB").style.background=HEX[uc[1]];
     }
-    /* First serve: the red-side player, a volley for serve (default), or the black-side player. */
-    var sb0=$("serveSeg").children;
-    sb0[0].textContent=n0;sb0[2].textContent=n1;
-    Array.prototype.forEach.call(sb0,function(b){var on=String(su.first)===b.getAttribute("data-v");b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
-    $("setup").querySelectorAll(".seg[data-k]").forEach(function(sg){
-      var k=sg.getAttribute("data-k");
-      sg.querySelectorAll("button").forEach(function(b){var on=b.getAttribute("data-v")===String(su[k]);b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
+    /* Rule cards: each shows its choice; dots show how many choices there are and which is on. */
+    $("setup").querySelectorAll(".rc").forEach(function(c){
+      var k=c.getAttribute("data-k"), o=ruleOpts(k,n0,n1), ix=ruleIx(k,o), b=c.querySelector("b"), d=c.querySelector(".rd");
+      if(b.textContent!==o[ix][1]){
+        if(b.textContent&&c._tap){b.classList.remove("bump");void b.offsetWidth;b.classList.add("bump");}
+        b.textContent=o[ix][1];
+      }
+      c._tap=false;
+      if(d.children.length!==o.length){d.innerHTML="";o.forEach(function(){d.appendChild(el("i"));});}
+      for(var q=0;q<o.length;q++)d.children[q].classList.toggle("on",q===ix);
+      c.setAttribute("aria-label",c.querySelector("small").textContent+": "+o[ix][1]+". Tap to change");
     });
     $("start").disabled=!ok;
   }
@@ -1234,9 +1239,17 @@
     }
     $("pickCap").textContent="Picking the "+other.toLowerCase()+" player swaps the sides.";
   }
-  $("serveSeg").addEventListener("click",function(e){
-    var b=e.target.closest("button");if(!b||!su)return;
-    var v=b.getAttribute("data-v");su.first=v==="vol"?"vol":+v;renderSetup();
+  /* New match rules as cards (as in the mockup): a tap moves to the next choice. First serve is
+     the first-side player, a volley for serve (default), or the second-side player. */
+  var RULES={bo:[[1,"Single game"],[3,"Best of 3"],[5,"Best of 5"]],pts:[[11,"11 points"],[21,"21 points"]],every:[[1,"Every point"],[2,"2 points"],[5,"5 points"]]};
+  function ruleOpts(k,n0,n1){return k==="first"?[[0,n0],["vol","Volley"],[1,n1]]:RULES[k];}
+  function ruleIx(k,o){for(var q=0;q<o.length;q++)if(String(o[q][0])===String(su[k]))return q;return 0;}
+  $("setup").querySelectorAll(".rc").forEach(function(c){
+    c.addEventListener("click",function(){
+      if(!su)return;
+      var k=c.getAttribute("data-k"), o=ruleOpts(k,"",""), ix=ruleIx(k,o);
+      su[k]=o[(ix+1)%o.length][0];c._tap=true;renderSetup();
+    });
   });
   $("setupAdd").addEventListener("submit",function(e){
     e.preventDefault();
@@ -1734,12 +1747,11 @@
       });
     });
     $("lockn").hidden=!lk;
-    var tv={voice:voiceOn,cmd:set.cmd,wake:set.wake,ping:set.ping,one:set.one,hear:set.hear};
+    var tv={voice:voiceOn,cmd:set.cmd,wake:set.wake,one:set.one,hear:set.hear};
     document.querySelectorAll("button.tg[data-t]").forEach(function(b){var on=!!tv[b.getAttribute("data-t")];b.classList.toggle("on",on);b.setAttribute("aria-checked",String(on));});
     $("cmdh").textContent=denied?"Microphone access is blocked. Allow it for this site in your browser settings, then turn this off and on.":(set.ping?"Say “ping”, then a command.":"Say a command, like “point red”.")+" Starts with your first tap.";
-    $("cmdList").classList.toggle("noping",!set.ping);
     $("cmdList").classList.toggle("noone",!set.one);
-    $("pingRow").hidden=$("oneRow").hidden=$("hearRow").hidden=!canCmd()||!set.cmd;
+    $("oneRow").hidden=$("hearRow").hidden=!canCmd()||!set.cmd;
     $("engRow").hidden=!VS||!set.cmd;$("engh").textContent=engTxt();
     var sy=$("sync");sy.textContent=syncTxt;sy.classList.toggle("ok",syncTxt==="Synced");
     /* Reset and Clear are for the hub's owners. */
@@ -1763,7 +1775,6 @@
       if(t==="voice"){toggleVoice();return;}
       if(t==="cmd"){set.cmd=!set.cmd;denied=false;if(set.cmd)listen();else hush();}
       if(t==="wake"){set.wake=!set.wake;if(set.wake)wake();else unwake();}
-      if(t==="ping"){set.ping=!set.ping;awakeUntil=0;}
       if(t==="one")set.one=!set.one;
       if(t==="hear"){set.hear=!set.hear;if(!set.hear)$("hearDbg").hidden=true;}
       saveSet();syncSettings();
