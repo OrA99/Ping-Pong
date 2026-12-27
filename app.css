@@ -770,10 +770,11 @@ html.swap .pc:last-of-type{height:116px;padding-bottom:0}
 @keyframes hswOut{to{opacity:0}}
 .hsw{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 24px;max-width:100%}
 .hsw small{font:600 15px var(--ft);color:var(--muted)}
-.hsw b{font:800 30px/1.15 var(--fd);letter-spacing:-.02em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hsw b{min-height:1.15em;font:800 30px/1.15 var(--fd);letter-spacing:-.02em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #hubSw.on .hsw{animation:hswUp .45s var(--spr) both}
 @keyframes hswUp{from{opacity:0;transform:translateY(10px) scale(.96)}}
-.hsb{width:18px;height:18px;margin-bottom:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 5px rgba(255,207,74,.28);animation:hsBounce .7s cubic-bezier(.5,0,.5,1) infinite alternate}
+.hsb{width:18px;height:18px;margin-bottom:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 5px rgba(255,207,74,.28);animation:hsBounce .7s cubic-bezier(.5,0,.5,1) var(--swd,0s) infinite alternate}
+#hubSwN:empty::before{content:var(--swn,"")}
 @keyframes hsBounce{to{transform:translateY(-16px)}}
 .scr.leaving{transform:scale(.96);opacity:.6;transition:transform .26s ease-in,opacity .26s ease-in}
 /* Quick hub switcher under the hub chip on New match (tap a hub to switch; Manage hubs opens the panel). */

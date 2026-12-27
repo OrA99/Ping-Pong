@@ -1,6 +1,9 @@
 /* Runs in <head> before first paint (a file, not inline, so the Content-Security-Policy can forbid inline scripts). */
 /* Right after a hub switch, show the "Switching to …" screen from the first paint (app.js fades it out). */
-try{if(sessionStorage.getItem("ppsw")!=null)document.documentElement.classList.add("hubsw");}catch(e){}
+/* The hub name is shown from that first paint too (through --swn, before app.js fills the element), and the
+   ball keeps its bounce phase across the reload (--swd), so nothing on that screen jumps. */
+try{var sw=sessionStorage.getItem("ppsw");if(sw!=null){var de=document.documentElement;de.classList.add("hubsw");
+  de.style.setProperty("--swn",JSON.stringify(sw.replace(/[\\"\n\r]/g,"")));de.style.setProperty("--swd",-(Date.now()%1400)+"ms");}}catch(e){}
 /* Apply the saved theme before first paint. */
 try{var t=JSON.parse(localStorage.getItem("ppset")||"{}").theme;if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}
 /* Home Screen app on iPhone: iOS can report a page height shorter than the screen (by the status

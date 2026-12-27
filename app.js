@@ -224,6 +224,7 @@
        through the reload (boot.js shows it before first paint) and fades out once the hub has loaded. */
     if(name){
       try{sessionStorage.setItem("ppsw",name);}catch(e){}
+      document.documentElement.style.setProperty("--swd",-(Date.now()%1400)+"ms");
       $("hubSwN").textContent=name;
       var sc=$("setup").querySelector(".scr");if(sc&&!$("setup").hidden)sc.classList.add("leaving");
       $("hubSw").classList.add("on");
