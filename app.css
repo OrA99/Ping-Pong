@@ -10,7 +10,7 @@
 
 :root{
   /* The court looks the same in both themes; the chrome around it follows the theme. */
-  --red:#d7261e; --blk:#1b1e24; --gold:#ffcf4a; --ongold:#1a1204; --acc:#e4501f; --onacc:#fff; --net:#0d2440;
+  --red:#d7261e; --blk:#1b1e24; --gold:#ffcf4a; --ongold:#1a1204; --acc:#e4501f; --onacc:#fff; --net:#0d2440; --tbl:#1d4f91;
   --bg:#f2f5f9; --chrome:#f2f5f9; --surf:#fff; --surf2:#e9eef5; --line:#dbe3ee; --ink:#10213a; --muted:#56657c;
   --blkedge:#1b1e24; --goldt:#8a5300; --ok:#15803d; --bad:#c0392b; --badt:#b42318; --track:#8592a0; --focus:var(--ink);
   --sh1:0 1px 0 rgba(16,33,58,.05),0 6px 16px rgba(16,33,58,.06);
@@ -46,7 +46,7 @@
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 /* The color iPhone Safari shows below the page (see edge() in app.js). */
-html{background:var(--c1,var(--blk))}
+html{background:var(--tbl)}
 html[data-edge=bg]{background:var(--bg)}
 html[data-edge=wc]{background:var(--wc,var(--red))}
 html[data-edge=surf]{background:var(--surf)}
@@ -74,8 +74,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   --sl:max(12px,calc(env(safe-area-inset-left) + 4px)); --sr:max(12px,calc(env(safe-area-inset-right) + 4px));
   --rr:6px; --lw:3px}
 html.app .half{--rr:max(6px,calc(var(--scr-r) - 12px))}
-#s1{--c:var(--c0,var(--red))}
-#s2{--c:var(--c1,var(--blk))}
+/* The table is ping pong blue on both halves; each player's color is on their name tag (--pc). */
+#s1{--c:var(--tbl);--pc:var(--c0,var(--red))}
+#s2{--c:var(--tbl);--pc:var(--c1,var(--blk))}
 /* Press feedback on an overlay: a filter or overflow clip on the half makes Safari flicker the flipping tiles. */
 .half::before{content:"";position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .25s;pointer-events:none}
 .half:active::before{opacity:.07;transition:none}
@@ -94,13 +95,13 @@ html.app .half{--rr:max(6px,calc(var(--scr-r) - 12px))}
 .half.gp,.half.win{--lw:4px}
 .half.gp::after,.half.win::after{border-color:var(--gold);box-shadow:0 0 18px rgba(255,207,74,.75),inset 0 0 18px rgba(255,207,74,.45)}
 /* Switch sides (menu): the second player on top (left in landscape). */
-html.swap{background:var(--c0,var(--red))}
+html.swap{background:var(--tbl)}
 html.swap .court{flex-direction:column-reverse}
 .top{display:flex;align-items:center;gap:8px;min-height:40px;pointer-events:none}
 /* Name: a white tag with a dot in the player's color, like a name card on the table. */
 .half .nm{min-width:0;height:40px;display:flex;align-items:center;gap:8px;padding:0 14px 0 6px;border-radius:999px;background:#fff;color:var(--net);
   font:800 19px/1 var(--fd);letter-spacing:-.01em;box-shadow:0 6px 16px rgba(0,0,0,.18)}
-.half .nm::before{content:"";flex:none;width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}
+.half .nm::before{content:"";flex:none;width:28px;height:28px;border-radius:50%;background:var(--pc);box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}
 .nt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .srv{flex:none;display:flex;align-items:center;gap:7px;height:32px;padding:0 12px 0 6px;border-radius:16px;background:var(--gold);
   font:800 13px var(--fd);color:var(--ongold);box-shadow:0 4px 12px rgba(0,0,0,.18);opacity:0;transform:scale(.6);transition:opacity .2s,transform .45s var(--spr)}
@@ -296,7 +297,7 @@ html.swap .court{flex-direction:column-reverse}
 /* The small table at the top: the two players' halves with table lines, a center line and the net.
    Each half is the button that changes its player; Start grows this table into the court. */
 .scr.setup{padding-top:0}
-.mtbl{flex:none;position:relative;background:var(--m0,var(--red));border-radius:0 0 30px 30px;overflow:hidden;
+.mtbl{flex:none;position:relative;background:var(--tbl);border-radius:0 0 30px 30px;overflow:hidden;
   margin:0 calc(-1*max(18px,env(safe-area-inset-right))) 2px calc(-1*max(18px,env(safe-area-inset-left)));
   padding-top:max(10px,calc(env(safe-area-inset-top) + 4px));box-shadow:0 10px 30px rgba(16,33,58,.16)}
 .mhd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px max(18px,env(safe-area-inset-right)) 10px max(18px,env(safe-area-inset-left))}
@@ -306,7 +307,7 @@ html.swap .court{flex-direction:column-reverse}
 html.swap .pcs{flex-direction:column-reverse}
 .pcs::after{content:"";position:absolute;inset:0 max(18px,env(safe-area-inset-right)) 18px max(18px,env(safe-area-inset-left));border:3px solid rgba(255,255,255,.92);border-radius:6px;pointer-events:none;z-index:1}
 .pcs::before{content:"";position:absolute;left:50%;top:0;bottom:18px;width:2px;margin-left:-1px;background:rgba(255,255,255,.42);pointer-events:none;z-index:1}
-.pc{position:relative;width:100%;height:116px;color:var(--net);display:flex;align-items:center;justify-content:center;padding:0 40px;background:var(--pc,var(--red))}
+.pc{position:relative;width:100%;height:116px;color:var(--net);display:flex;align-items:center;justify-content:center;padding:0 40px;background:var(--tbl)}
 .pc:last-of-type{height:134px;padding-bottom:18px}
 html.swap .pc:first-of-type{height:134px;padding-bottom:18px}
 html.swap .pc:last-of-type{height:116px;padding-bottom:0}

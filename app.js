@@ -1162,7 +1162,7 @@
       var c=$("pc"+i), p=DB.players[su.sel[i]];
       /* Player records have no id field: give pinfo/streak the one from the selection. */
       if(p)p={id:su.sel[i],name:p.name,wins:p.wins};
-      c.style.background=HEX[uc[i]];c.style.setProperty("--pc",HEX[uc[i]]);c.classList.toggle("dk",uc[i]==="black");
+      c.style.setProperty("--pc",HEX[uc[i]]);c.classList.toggle("dk",uc[i]==="black");
       c.querySelector(".who small").textContent=capw(uc[i])+" side";
       c.querySelector(".av").textContent=p?initials(p.name):"+";
       var nb=c.querySelector(".who b"), st=p?streak(p.id):0;nb.textContent="";
@@ -1171,8 +1171,6 @@
       c.querySelector(".who > span").textContent=p?pinfo(p):"";
       c.setAttribute("aria-label",capw(uc[i])+" side: "+(p?p.name+", "+pinfo(p)+(st>=2?", "+streakTxt(st):""):"no player")+". Change player");
     });
-    /* The small table's top edge (behind the hub chip) is in the top half's color. */
-    $("mtbl").style.setProperty("--m0",HEX[uc[set.flip?1:0]]);
     var ok=setupOk(), n0=pname(su.sel[0])||capw(uc[0]), n1=pname(su.sel[1])||capw(uc[1]);
     var pc0=pcolor(su.sel[0]), clash=ok&&pc0&&pc0===pcolor(su.sel[1]);
     $("clashNote").textContent=clash?"Both play in "+capw(pc0)+": "+n1+" plays in "+capw(uc[1])+" this match.":"";
