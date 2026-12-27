@@ -239,7 +239,16 @@
   (function(){
     var m=/(?:^#|&)join=([A-Za-z0-9_-]{16,64})/.exec(location.hash||"");
     if(m){lset("ppjoin",JSON.stringify({c:m[1],t:Date.now()}));try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}}
+    /* The sign-in email and the Google return carry the invite as ?join= (see joinParam): sign-in can
+       finish in another browser than the one that opened the invite (a messenger's in-app browser, then Safari). */
+    var q=/[?&]join=([A-Za-z0-9_-]{16,64})/.exec(location.search||"");
+    if(q){
+      if(!lj("ppjoin",null))lset("ppjoin",JSON.stringify({c:q[1],t:Date.now()}));
+      try{var sp=new URLSearchParams(location.search);sp.delete("join");var qs=sp.toString();history.replaceState(null,"",location.pathname+(qs?"?"+qs:"")+location.hash);}catch(e){}
+    }
   })();
+  /* The pending invite as "?join=<code>" for a sign-in return address, or "". */
+  function joinParam(){var j=lj("ppjoin",null);return j&&j.c&&/^[A-Za-z0-9_-]{16,64}$/.test(j.c)?"?join="+j.c:"";}
   function joinCode(v){var m=/join=([A-Za-z0-9_-]{16,64})/.exec(v||"")||/^\s*([A-Za-z0-9_-]{16,64})\s*$/.exec(v||"");return m?m[1]:"";}
   /* After sign-in the URL may carry ?code= (Apple / Google) or #error=…: tidy it away. */
   function cleanUrl(){
@@ -437,7 +446,10 @@
     if(!sb){aMsg("No connection. Try again when you're online.");return;}
     if(Date.now()<aNext){aMsg("You can ask for a new code in "+Math.ceil((aNext-Date.now())/1000)+" s.");return;}
     aLock(true);aMsg("Sending…",true);
-    (mailer||sb).auth.signInWithOtp({email:email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}}).then(function(r){
+    (mailer||sb).auth.signInWithOtp({email:email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname+joinParam(),
+      /* A new account keeps the pending invite in its own data, so it's still there wherever sign-in finishes
+         (a pasted link, a tapped link in another browser); checkJoin picks it up and clears it. */
+      data:joinParam()?{join:lj("ppjoin",null).c}:undefined}}).then(function(r){
       aLock(false);
       if(r.error){aMsg(authErr(r.error));return;}
       aEmail=email;aNext=Date.now()+60000;
@@ -480,7 +492,7 @@
     $(p==="apple"?"aApple":"aGoogle").addEventListener("click",function(){
       if(!sb||aBusy){aMsg("No connection. Try again when you're online.");return;}
       aLock(true);
-      sb.auth.signInWithOAuth({provider:p,options:{redirectTo:location.origin+location.pathname}}).then(function(r){
+      sb.auth.signInWithOAuth({provider:p,options:{redirectTo:location.origin+location.pathname+joinParam()}}).then(function(r){
         if(r.error){aLock(false);aMsg(authErr(r.error));}
       },function(e){aLock(false);aMsg(authErr(e));});
     });
@@ -2147,6 +2159,14 @@
   });
   /* A pending invite (opened from a link): show what it is for, then Join or Not now. */
   function checkJoin(){
+    /* An invite carried in the account's own data (made by signing up from an invite, see the email sign-in):
+       taken once, then cleared from the account. */
+    var um=me&&me.user_metadata;
+    if(um&&typeof um.join==="string"){
+      if(!lj("ppjoin",null)&&/^[A-Za-z0-9_-]{16,64}$/.test(um.join))lset("ppjoin",JSON.stringify({c:um.join,t:Date.now()}));
+      um.join=null;
+      sb.auth.updateUser({data:{join:null}}).then(function(){},function(){});
+    }
     var j=lj("ppjoin",null);
     if(!j||!j.c)return;
     if(Date.now()-(+j.t||0)>864e5){try{localStorage.removeItem("ppjoin");}catch(e){}return;}
