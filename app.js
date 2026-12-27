@@ -757,7 +757,21 @@
     if(!$("over").hidden)fillOver();
     saveGame();
     micUi();
+    fitTop();
   }
+  /* Each half's top row (name, streak, Serving, serve dots) must fit its half, which stays exactly
+     half the court: when it doesn't, the Serving pill shrinks to its ball (t1), then the dots hide and
+     only then may the name shorten with "…" (t2). */
+  function fitTop(){
+    ["s1","s2"].forEach(function(id){
+      var t=$(id).querySelector(".top");
+      t.classList.remove("t1","t2");
+      if(t.scrollWidth>t.clientWidth+1)t.classList.add("t1");
+      if(t.scrollWidth>t.clientWidth+1)t.classList.add("t2");
+    });
+  }
+  window.addEventListener("resize",fitTop);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitTop);
   function changed(){
     validateSel();render();
     var a=document.activeElement, typing=a&&a.tagName==="INPUT";

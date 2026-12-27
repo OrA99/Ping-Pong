@@ -69,7 +69,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stro
    Each half: its player's color, white table lines (::after; the net side has none) and a
    center line (.cl). The lines keep clear of the notch, home bar and rounded screen corners. */
 .court{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--net)}
-.half{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;color:#fff;background:var(--c);cursor:pointer;touch-action:manipulation;
+.half{flex:1 1 0;min-width:0;min-height:0;position:relative;display:flex;flex-direction:column;color:#fff;background:var(--c);cursor:pointer;touch-action:manipulation;
   --st:max(12px,calc(env(safe-area-inset-top) + 4px)); --sb:max(12px,calc(env(safe-area-inset-bottom) + 2px));
   --sl:max(12px,calc(env(safe-area-inset-left) + 4px)); --sr:max(12px,calc(env(safe-area-inset-right) + 4px));
   --rr:6px; --lw:3px}
@@ -97,7 +97,15 @@ html.app .half{--rr:max(6px,calc(var(--scr-r) - 12px))}
 /* Switch sides (menu): the second player on top (left in landscape). */
 html.swap{background:var(--tbl)}
 html.swap .court{flex-direction:column-reverse}
-.top{display:flex;align-items:center;gap:8px;min-height:40px;pointer-events:none}
+.top{display:flex;align-items:center;gap:8px;min-width:0;min-height:40px;pointer-events:none}
+/* The halves stay 50/50 whatever the top row holds: fitTop() in app.js makes the row give way in
+   order (Serving shrinks to its ball, then the dots hide, then the name may shorten). */
+.top .nm{flex:none;max-width:100%}
+.top.t2 .nm{flex:0 1 auto;font-size:16px;padding-right:11px}
+.half:not(.vol) .top.t1 .srv{gap:0;padding:0 6px;font-size:0}
+.top.t2 .dots{display:none}
+/* An off Serving pill takes no room (it only fades and scales in place). */
+.half:not(.serving):not(.vol) .srv{position:absolute}
 /* Name: a white tag with a dot in the player's color, like a name card on the table. */
 .half .nm{min-width:0;height:40px;display:flex;align-items:center;gap:8px;padding:0 14px 0 6px;border-radius:999px;background:#fff;color:var(--net);
   font:800 19px/1 var(--fd);letter-spacing:-.01em;box-shadow:0 6px 16px rgba(0,0,0,.18)}
