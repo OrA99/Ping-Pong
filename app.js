@@ -74,6 +74,14 @@
   /* A console game (FC or NBA): scored live, ended with the Full time / Final button. */
   function SP(){return GK!=="pp";}
   function kind(){return VK||(su?su.kind:GK);}
+  /* Basketball groups NBA 2K and HORSE (Dec 2026, at the user's request): the game switches show
+     Ping pong / FC 27 / Basketball, and Basketball shows a second row with the two. BB is the
+     basketball game picked last, which choosing Basketball goes back to. */
+  function isBB(k){return k==="nba"||k==="horse";}
+  var BB=isBB(GK)?GK:(isBB(lget("ppbb"))?lget("ppbb"):"nba");
+  function setBB(k){if(isBB(k)){BB=k;lset("ppbb",k);}}
+  /* Game switch rows: [[kind, label], ...] for the main row, with "bb" for Basketball. */
+  var KROW=[["pp","Ping pong"],["fc","FC 27"],["bb","Basketball"]], BROW=[["nba","NBA 2K"],["horse","HORSE"]];
   var gMemo={r:null,k:"",v:[]};
   function G(){
     var k=kind();
@@ -1741,7 +1749,8 @@
     $("setup").classList.toggle("fc",fc);
     $("setup").classList.toggle("nba",su.kind==="nba"||su.kind==="horse");
     $("setup").classList.toggle("horse",su.kind==="horse");
-    $("kindSeg").querySelectorAll("button").forEach(function(b){var on=b.getAttribute("data-kind")===su.kind;b.classList.toggle("on",on);b.setAttribute("aria-checked",String(on));});
+    [$("kindSeg"),$("bbSeg")].forEach(function(sg){sg.querySelectorAll("button").forEach(function(b){var k=b.getAttribute("data-kind"), on=k===su.kind||(k==="bb"&&isBB(su.kind));b.classList.toggle("on",on);b.setAttribute("aria-checked",String(on));});});
+    $("bbSeg").hidden=!isBB(su.kind);
     [0,1].forEach(function(i){
       var nn=pname(su.sel[i]);$("clubL"+i).textContent=(nn?nn+"’s ":"")+(su.kind==="nba"?(nn?"team":"Team"):(nn?"club":"Club"));
       var inp=$("club"+i);if(document.activeElement!==inp)inp.value=su.c[i]||"";
@@ -1810,8 +1819,8 @@
     hw:[["HORSE","HORSE"],["PIG","PIG"]],hbo:[[1,"Single game"],[3,"Best of 3"],[5,"Best of 5"]]};
   function ruleOpts(k,n0,n1){return k==="first"?[[0,n0],["vol","Volley"],[1,n1]]:k==="hf"?[[0,n0||"Player 1"],[1,n1||"Player 2"]]:RULES[k];}
   function ruleIx(k,o){for(var q=0;q<o.length;q++)if(String(o[q][0])===String(su[k]))return q;return 0;}
-  $("kindSeg").querySelectorAll("button").forEach(function(b){
-    b.addEventListener("click",function(){if(!su)return;var k=okKind(b.getAttribute("data-kind"));if(k===su.kind)return;su.kind=k;su.c=[lastClub(su.sel[0]),lastClub(su.sel[1])];renderSetup();});
+  $("kindSeg").parentNode.querySelectorAll("#kindSeg button,#bbSeg button").forEach(function(b){
+    b.addEventListener("click",function(){if(!su)return;var d=b.getAttribute("data-kind");if(d==="bb"&&isBB(su.kind))return;var k=d==="bb"?BB:okKind(d);if(k===su.kind)return;setBB(k);su.kind=k;su.c=[lastClub(su.sel[0]),lastClub(su.sel[1])];renderSetup();});
   });
   [0,1].forEach(function(i){$("club"+i).addEventListener("input",function(){if(su)su.c[i]=this.value;});});
   $("setup").querySelectorAll(".rc[data-k]").forEach(function(c){
@@ -1866,7 +1875,7 @@
     if(!setupOk())return;
     var gr=growPrep();
     sel=[su.sel[0],su.sel[1]];saveSel();
-    GK=okKind(su.kind);lset(K("ppkind"),GK);
+    GK=okKind(su.kind);lset(K("ppkind"),GK);setBB(GK);
     set.bo=su.bo;set.pts=su.pts;set.every=su.every;
     if(FC()){set.fmt=su.fmt;set.dec=su.dec;}
     if(NB())set.nbo=su.nbo;
@@ -1909,12 +1918,17 @@
     var body=$("tabBody");body.innerHTML="";
     /* Ping pong / FC 27: which game the Ranking, Versus and History tabs count (once FC has been played). */
     if(tab!=="players"&&(GK!=="pp"||DB.games.some(function(g){return g.kind&&g.kind!=="pp";}))){
-      var sg=el("div","seg kseg");sg.setAttribute("role","radiogroup");sg.setAttribute("aria-label","Game");
-      KINDS.map(function(k){return [k,KNAME[k]];}).forEach(function(k){
-        var b=el("button",SK===k[0]?"on":null,k[1]);b.type="button";b.setAttribute("role","radio");b.setAttribute("aria-checked",String(SK===k[0]));
-        b.addEventListener("click",function(){SK=k[0];renderStats();});sg.appendChild(b);
-      });
-      body.appendChild(sg);
+      var row=function(ks,cls,lbl){
+        var sg=el("div","seg kseg"+(cls?" "+cls:""));sg.setAttribute("role","radiogroup");sg.setAttribute("aria-label",lbl);
+        ks.forEach(function(k){
+          var on=SK===k[0]||(k[0]==="bb"&&isBB(SK));
+          var b=el("button",on?"on":null,k[1]);b.type="button";b.setAttribute("role","radio");b.setAttribute("aria-checked",String(on));
+          b.addEventListener("click",function(){if(k[0]==="bb"&&isBB(SK))return;SK=k[0]==="bb"?BB:k[0];setBB(SK);renderStats();});sg.appendChild(b);
+        });
+        body.appendChild(sg);
+      };
+      row(KROW,"","Game");
+      if(isBB(SK))row(BROW,"ksub","Basketball game");
     }
     VK=tab==="players"?null:SK;
     try{({rank:renderRank,vs:renderVs,hist:renderHist,players:renderPlayers})[tab](body);}finally{VK=null;}
