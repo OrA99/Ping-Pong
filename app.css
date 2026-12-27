@@ -594,16 +594,29 @@ html.swap .pc:last-of-type{height:116px;padding-bottom:0}
 .dbs.ok::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#34c759}
 
 /* ---------- Launch splash ----------
-   Red and black halves slide in, the tiles pop up at 0-0, the gold ball serves onto
+   The icon played out in "The Table" design: two blue table halves slide in, the white
+   table lines draw in and the navy net closes between them; then as before: the tiles pop up at 0-0, the gold ball serves onto
    the red tile and rallies to the black one (each flips to 1: "11"), hops back to its
    serve spot as on the icon, the name stretches out, then the halves open like doors.
    About 2.2s; a tap skips it. Timed in app.js from the ball's animation. */
-#splash{position:fixed;inset:0;z-index:50;display:flex;overflow:hidden;background:#000;cursor:pointer;touch-action:manipulation;
+#splash{position:fixed;inset:0;z-index:50;display:flex;overflow:hidden;background:var(--net);cursor:pointer;touch-action:manipulation;
   --th:min(54vw,40vh); --bs:calc(var(--th)*.14);
   --floor:calc(50vh - var(--th)/2 - var(--bs)/2); --rest:calc(50vh - var(--th)/2 - var(--bs)*1.5)}
 #splash .sh{flex:1;display:grid;place-items:center;position:relative}
-#splash .sh.r{background:var(--red);animation:spInL .5s cubic-bezier(.2,.9,.3,1) both}
-#splash .sh.k{background:var(--blk);animation:spInR .5s cubic-bezier(.2,.9,.3,1) both}
+#splash .sh.r{background:var(--tbl);animation:spInL .5s cubic-bezier(.2,.9,.3,1) both}
+#splash .sh.k{background:var(--tbl);animation:spInR .5s cubic-bezier(.2,.9,.3,1) both}
+#splash .num{--c:var(--tbl)}
+/* Table lines (three sides, none at the net) with the center line, drawn in after the slide. */
+#splash .sh::before{content:"";position:absolute;top:max(6vh,calc(env(safe-area-inset-top) + 12px));bottom:max(6vh,calc(env(safe-area-inset-bottom) + 12px));
+  border:3px solid rgba(255,255,255,.92);background:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,.45)) no-repeat 0 50%/100% 2px;
+  animation:spLine .5s cubic-bezier(.2,.9,.3,1) .3s both}
+#splash .sh.r::before{left:max(5vw,calc(env(safe-area-inset-left) + 12px));right:0;border-right:0;border-radius:14px 0 0 14px;transform-origin:100% 50%}
+#splash .sh.k::before{right:max(5vw,calc(env(safe-area-inset-right) + 12px));left:0;border-left:0;border-radius:0 14px 14px 0;transform-origin:0 50%}
+@keyframes spLine{from{opacity:0;transform:scaleX(.6)}}
+/* The net: half on each door, so it opens with them. */
+#splash .sh::after{content:"";position:absolute;top:0;bottom:0;width:6px;background:var(--net);box-shadow:0 0 10px rgba(0,0,0,.25)}
+#splash .sh.r::after{right:0}
+#splash .sh.k::after{left:0}
 @keyframes spInL{from{transform:translateX(-100%)}}
 @keyframes spInR{from{transform:translateX(100%)}}
 #splash .num{font-size:calc(var(--th)/1.02);animation:spPop .45s cubic-bezier(.3,1.5,.5,1) .25s both}
@@ -613,7 +626,7 @@ html.swap .pc:last-of-type{height:116px;padding-bottom:0}
 #splash .spo{position:absolute;inset:0;pointer-events:none;transition:opacity .18s}
 #splash .spx{position:absolute;left:0;top:0;width:var(--bs);height:var(--bs);margin:calc(var(--bs)/-2) 0 0 calc(var(--bs)/-2);
   transform:translateX(25vw);animation:spX 1.1s .45s both}
-#splash .spy{width:100%;height:100%;border-radius:50%;background:var(--gold);box-shadow:0 0 0 calc(var(--bs)*.24) rgba(251,191,36,.3);
+#splash .spy{width:100%;height:100%;border-radius:50%;background:var(--gold);box-shadow:0 0 0 calc(var(--bs)*.24) rgba(255,207,74,.38);
   transform:translateY(var(--rest));animation:spY 1.1s .45s both}
 @keyframes spX{
   0%,25%{transform:translateX(25vw);animation-timing-function:linear}
@@ -728,6 +741,22 @@ html.swap .pc:last-of-type{height:116px;padding-bottom:0}
 .hubchip[hidden]{display:none}
 .hubchip[aria-expanded="true"]::after{transform:translateY(2px) rotate(225deg)}
 .hubchip::after{transition:transform .3s var(--spr)}
+/* Hub switch screen (goHub): fades in, the New match screen eases back, the page reloads behind it,
+   and it fades out once the new hub has loaded. boot.js adds html.hubsw before first paint. */
+#hubSw{position:fixed;inset:0;z-index:45;display:none;place-items:center;background:var(--bg);color:var(--ink);text-align:center}
+#hubSw.on,html.hubsw #hubSw{display:grid}
+#hubSw.on{animation:hswIn .24s ease-out both}
+#hubSw.out{animation:hswOut .34s ease-in both}
+@keyframes hswIn{from{opacity:0}}
+@keyframes hswOut{to{opacity:0}}
+.hsw{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 24px;max-width:100%}
+.hsw small{font:600 15px var(--ft);color:var(--muted)}
+.hsw b{font:800 30px/1.15 var(--fd);letter-spacing:-.02em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hubSw.on .hsw{animation:hswUp .45s var(--spr) both}
+@keyframes hswUp{from{opacity:0;transform:translateY(10px) scale(.96)}}
+.hsb{width:18px;height:18px;margin-bottom:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 5px rgba(255,207,74,.28);animation:hsBounce .7s cubic-bezier(.5,0,.5,1) infinite alternate}
+@keyframes hsBounce{to{transform:translateY(-16px)}}
+.scr.leaving{transform:scale(.96);opacity:.6;transition:transform .26s ease-in,opacity .26s ease-in}
 /* Quick hub switcher under the hub chip on New match (tap a hub to switch; Manage hubs opens the panel). */
 .hpop{position:absolute;z-index:20;width:min(300px,calc(100vw - 36px));padding:6px;border-radius:20px;background:var(--surf);color:var(--ink);
   box-shadow:0 18px 40px rgba(6,16,32,.28),0 2px 6px rgba(6,16,32,.12);transform-origin:18px 0;animation:hpIn .34s var(--spr)}

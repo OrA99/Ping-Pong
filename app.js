@@ -217,9 +217,19 @@
     }
   }
   /* Opens another hub (or none: the app then asks to create or join one). */
-  function goHub(id){
+  function goHub(id,name){
     lset("pphub",id||"");
     try{sessionStorage.setItem("ppquick","1");}catch(e){}
+    /* Switching to a named hub: a short "Switching to Family" screen fades in over the app, stays
+       through the reload (boot.js shows it before first paint) and fades out once the hub has loaded. */
+    if(name){
+      try{sessionStorage.setItem("ppsw",name);}catch(e){}
+      $("hubSwN").textContent=name;
+      var sc=$("setup").querySelector(".scr");if(sc&&!$("setup").hidden)sc.classList.add("leaving");
+      $("hubSw").classList.add("on");
+      setTimeout(function(){location.reload();},calm?0:260);
+      return;
+    }
     location.reload();
   }
   /* Everything this phone kept for the signed-in user (phone settings such as theme and voice stay). */
@@ -1572,7 +1582,7 @@
       t.appendChild(el("small",null,(h.role==="owner"?"Owner":"Member")+" · "+h.members+(h.members===1?" member":" members")));
       b.appendChild(t);
       if(h.id===hub){var k=el("span","hk");k.innerHTML=CHECK;b.appendChild(k);b.setAttribute("aria-current","true");}
-      b.addEventListener("click",function(){hubPopClose();if(h.id!==hub)goHub(h.id);});
+      b.addEventListener("click",function(){hubPopClose();if(h.id!==hub)goHub(h.id,h.name);});
       l.appendChild(b);
     });
     pop.hidden=false;
@@ -1591,7 +1601,8 @@
   }
   $("setupHub").addEventListener("click",function(e){e.stopPropagation();if($("hubPop").hidden)hubPopOpen();else hubPopClose(true);});
   $("hubPopM").addEventListener("click",function(){hubPopClose();openHub();});
-  document.addEventListener("click",function(e){if(!$("hubPop").hidden&&!$("hubPop").contains(e.target))hubPopClose();},true);
+  /* A tap outside closes it (a tap on the chip itself is left to the chip, which toggles it). */
+  document.addEventListener("click",function(e){if(!$("hubPop").hidden&&!$("hubPop").contains(e.target)&&!$("setupHub").contains(e.target))hubPopClose();},true);
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("hubPop").hidden){e.stopImmediatePropagation();hubPopClose(true);}},true);
   $("setup").addEventListener("scroll",function(){hubPopClose();},{passive:true});
   function renderHub(){
@@ -1652,7 +1663,7 @@
       var t=el("span","t2",h.name);t.appendChild(el("small",null,(h.role==="owner"?"Owner":"Member")+" · "+h.members+(h.members===1?" member":" members")));
       b.appendChild(t);
       if(h.id===hub){var ck=el("span","ck");ck.innerHTML=CHECK;b.appendChild(ck);b.setAttribute("aria-current","true");}
-      b.addEventListener("click",function(){if(h.id!==hub)goHub(h.id);else closeHub();});
+      b.addEventListener("click",function(){if(h.id!==hub)goHub(h.id,h.name);else closeHub();});
       hl.appendChild(b);
     });
     /* Account */
@@ -2153,6 +2164,22 @@
     }
     sp.addEventListener("pointerdown",out);
     document.addEventListener("keydown",function k(e){if(!done){out();}document.removeEventListener("keydown",k);});
+  })();
+
+  /* ---------- After a hub switch: fade the "Switching to …" screen out once the hub has loaded ---------- */
+  (function(){
+    var n=null;try{n=sessionStorage.getItem("ppsw");sessionStorage.removeItem("ppsw");}catch(e){}
+    var r=document.documentElement, o=$("hubSw");
+    if(n==null){r.classList.remove("hubsw");return;}
+    $("hubSwN").textContent=n;
+    var t0=Date.now();
+    (function wait(){
+      if(dbState==="connecting"&&Date.now()-t0<4000){setTimeout(wait,80);return;}
+      setTimeout(function(){
+        o.classList.add("out");
+        setTimeout(function(){r.classList.remove("hubsw");o.classList.remove("out","on");},calm?0:360);
+      },calm?0:150);
+    })();
   })();
 
   /* ---------- Offline copy of the app (sw.js) ---------- */
