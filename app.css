@@ -880,3 +880,20 @@ html.nba .nbtn{display:flex}
   html.nba #s1 .cc,html.nba.swap #s2 .cc{top:50%;bottom:auto;transform:translateY(-50%);height:min(30vh,120px);width:min(15vh,60px);right:0;left:auto;border-width:2px 0 2px 2px;border-radius:999px 0 0 999px}
   html.nba #s2 .cc,html.nba.swap #s1 .cc{top:50%;bottom:auto;transform:translateY(-50%);height:min(30vh,120px);width:min(15vh,60px);left:0;right:auto;border-width:2px 2px 2px 0;border-radius:0 999px 999px 0}
 }
+
+/* ---------- Enter score sheet (menu › Enter score) ---------- */
+.scoreE .hd{display:flex;align-items:center;justify-content:space-between}
+.scoreE .cap{text-align:left;margin:-8px 0 0;font:600 14px var(--ft);color:var(--muted)}
+.ser{display:flex;align-items:center;gap:12px;min-height:64px}
+.sed{flex:none;width:14px;height:14px;border-radius:50%}
+.sen{flex:1;min-width:0;font:800 19px var(--fd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stp{flex:none;display:flex;align-items:center;gap:6px}
+.stp button{display:grid;place-items:center;padding:0;width:48px;height:52px;border-radius:14px;background:var(--surf2);font:700 24px var(--fd);color:var(--ink)}
+.stp button:active{transform:scale(.94)}
+.stp input,.sepen input{width:84px;height:56px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);text-align:center;font:800 28px var(--fd);color:var(--ink);outline:none;padding:0}
+.stp input:focus,.sepen input:focus{border-color:var(--ink)}
+.sepen{display:flex;align-items:center;justify-content:flex-end;gap:10px;font:700 15px var(--fd)}
+.sepen[hidden]{display:none}
+.sepen small{flex:1;font:700 15px var(--ft);color:var(--muted)}
+.sepen input{width:64px;height:48px;font-size:22px}
+.cta.soft{background:var(--surf2);color:var(--ink);box-shadow:none}

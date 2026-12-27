@@ -581,6 +581,8 @@
   function winner(){
     /* FC: set at full time (S.r): the winner of the game or tie, -1 for a draw. */
     if(SP())return S.over&&S.r!=null?S.r:-1;
+    /* A ping pong score entered by hand may not follow the rules (say 7–5): its winner is kept. */
+    if(S.over&&S.r!=null)return S.r;
     var m=Math.max(S.a,S.b);
     if(m>=set.pts&&Math.abs(S.a-S.b)>=2) return S.a>S.b?0:1;
     return -1;
@@ -1127,19 +1129,21 @@
     var ps=server();
     if(p===0)S.a++; else S.b++;
     var w=winner();
-    if(w>=0){
-      S.over=true;winTime=Date.now();
-      var nm=names(), wid=sel[w];
-      M.w[w]++;
-      if(set.bo===1||M.w[w]>=need())M.done=true;
-      flashId=wid;S.wid=wid;
-      S.gid=api.addGame({p1:sel[0],p2:sel[1],n1:nm[0],n2:nm[1],a:S.a,b:S.b,t:Date.now()},set.bo>1?"-m"+M.id+"-"+set.bo:"");
-      api.win(wid,1);
-      clearTimeout(overT);
-      overT=setTimeout(function(){if(S.over)openOver(true);},650);
-    }
+    if(w>=0)ppEnd(w);
     render();
     callout(ps);
+  }
+  /* Ping pong: side w wins the game (from a point, or a score entered by hand). */
+  function ppEnd(w){
+    S.over=true;S.r=w;winTime=Date.now();
+    var nm=names(), wid=sel[w];
+    M.w[w]++;
+    if(set.bo===1||M.w[w]>=need())M.done=true;
+    flashId=wid;S.wid=wid;
+    S.gid=api.addGame({p1:sel[0],p2:sel[1],n1:nm[0],n2:nm[1],a:S.a,b:S.b,t:Date.now()},set.bo>1?"-m"+M.id+"-"+set.bo:"");
+    api.win(wid,1);
+    clearTimeout(overT);
+    overT=setTimeout(function(){if(S.over)openOver(true);},650);
   }
   function undo(){
     if(!hist.length)return;
@@ -1202,7 +1206,7 @@
   /* ---------- Overlays: shared open/close ---------- */
   /* Everything behind the open sheet or screen is inert, so Tab and screen
      readers stay inside it. The topmost one wins: panels, picker, then screens. */
-  var LAYERS=["auth","hubP","settings","stats","picker","menu","setup","over"];
+  var LAYERS=["auth","hubP","settings","stats","picker","scoreE","menu","setup","over"];
   function syncInert(){
     var top=null;
     for(var i=0;i<LAYERS.length;i++)if(!$(LAYERS[i]).hidden){top=LAYERS[i];break;}
@@ -1213,7 +1217,7 @@
   /* iPhone Safari shows the page's root background below the page (behind the toolbar and home bar):
      match it to whatever touches the bottom edge, so the app looks full screen. */
   function edge(top){
-    var e=!top?"blk":top==="over"?"wc":top==="menu"?"surf":"bg";
+    var e=!top?"blk":top==="over"?"wc":top==="menu"||top==="scoreE"?"surf":"bg";
     document.documentElement.setAttribute("data-edge",e);
   }
   /* Each layer remembers what had focus before it opened and gives it back. */
@@ -1231,8 +1235,8 @@
     syncInert();
     if(lf&&document.contains(lf)&&!lf.closest("[hidden]")&&!lf.closest("[inert]"))try{lf.focus({preventScroll:true});}catch(e){}
   }
-  ["menu","picker"].forEach(function(id){
-    $(id).addEventListener("click",function(e){if(e.target===$(id))(id==="picker"?closePicker:closeMenu)();});
+  ["menu","picker","scoreE"].forEach(function(id){
+    $(id).addEventListener("click",function(e){if(e.target===$(id))(id==="picker"?closePicker:id==="scoreE"?closeScore:closeMenu)();});
   });
   document.querySelectorAll("[data-close]").forEach(function(b){b.addEventListener("click",function(){hide(b.closest(".panel").id);});});
   document.addEventListener("keydown",function(e){
@@ -1242,6 +1246,7 @@
     else if(!$("settings").hidden)hide("settings");
     else if(!$("stats").hidden)hide("stats");
     else if(!$("picker").hidden)closePicker();
+    else if(!$("scoreE").hidden)closeScore();
     else if(!$("menu").hidden)closeMenu();
     else if(!$("over").hidden)closeOver();
   });
@@ -1253,11 +1258,86 @@
     syncVoice();
     var inSetup=!$("setup").hidden;
     $("mNew").hidden=inSetup;$("mBack").hidden=!(inSetup&&both());
+    $("mScore").hidden=inSetup||!both();
     show("menu",inSetup?($("mBack").hidden?"#mFlip":"#mBack"):"#mNew");
   }
   function closeMenu(){hide("menu");}
   $("menuBtn").addEventListener("click",openMenu);
   $("mNew").addEventListener("click",function(){closeMenu();openSetup();});
+  $("mScore").addEventListener("click",function(){closeMenu();openScore();});
+
+  /* ---------- Enter score (menu): type a score instead of tapping it in, for every game ----------
+     "Save result" ends the game with that score: saved and counted like any finished game, with the
+     result screen, and undone with Undo. "Set live score" corrects the score and play goes on.
+     After a finished game the sheet is for the next one (it starts it, as Next game would).
+     The rules of the game apply: ping pong needs a winner, FC can be a draw or asks for the penalties
+     when a decider is on, NBA can't end tied. */
+  function seVal(i){var v=parseInt($("seIn"+i).value,10);return isNaN(v)?NaN:v;}
+  /* FC: the score entered would be level where the rules want a winner, so the penalties are asked. */
+  function sePens(){
+    if(!FC()||set.dec==="none")return false;
+    var a=seVal(0),b=seVal(1);if(isNaN(a)||isNaN(b))return false;
+    var lg=set.fmt===2&&M.n===1;
+    if(set.fmt===2&&!lg)return false;
+    return a+(lg?M.agg[0]:0)===b+(lg?M.agg[1]:0);
+  }
+  function seSync(){$("sePen").hidden=!sePens();$("seNote").textContent="";}
+  function openScore(){
+    if(!both()){notice("Choose two players first");return;}
+    if(S.over){clearTimeout(overT);primary();}
+    var nm=names();
+    [0,1].forEach(function(i){
+      $("seN"+i).textContent=nm[i];$("seD"+i).style.background=HEX[SC[i]];
+      $("seIn"+i).value=String(i?S.b:S.a);$("seIn"+i).setAttribute("aria-label",nm[i]+" score");
+      $("seP"+i).value="";$("seP"+i).setAttribute("aria-label",nm[i]+" penalties");
+    });
+    $("seCap").textContent=KNAME[GK]+" · "+kicker().replace(" · "," · ");
+    $("seLive").hidden=false;
+    seSync();
+    show("scoreE","#seIn0");
+    try{$("seIn0").select();}catch(e){}
+  }
+  function closeScore(){hide("scoreE");}
+  [0,1].forEach(function(i){
+    $("seIn"+i).addEventListener("input",seSync);
+    $("seIn"+i).addEventListener("focus",function(){try{this.select();}catch(e){}});
+  });
+  document.querySelectorAll("#scoreE .stp button").forEach(function(b){
+    b.addEventListener("click",function(){
+      var inp=b.parentNode.querySelector("input"), v=parseInt(inp.value,10)||0;
+      inp.value=String(Math.max(0,Math.min(999,v+(+b.getAttribute("data-d")))));seSync();
+    });
+  });
+  $("seX").addEventListener("click",closeScore);
+  function seRead(){
+    var a=seVal(0), b=seVal(1);
+    if(isNaN(a)||isNaN(b)||a<0||b<0||a>999||b>999){$("seNote").textContent="Enter both scores (0–999).";return null;}
+    return [a,b];
+  }
+  $("seSave").addEventListener("click",function(){
+    var v=seRead();if(!v)return;
+    var a=v[0], b=v[1];
+    if(!SP()&&a===b){$("seNote").textContent="Ping pong needs a winner: the scores can’t be equal.";return;}
+    if(NB()&&a===b){$("seNote").textContent="A tied game goes to overtime: change the score or use Set live score.";return;}
+    var pens=sePens(), pa=parseInt($("seP0").value,10), pb=parseInt($("seP1").value,10);
+    if(pens&&(isNaN(pa)||isNaN(pb)||pa===pb||pa<0||pb<0||pa>99||pb>99)){$("seNote").textContent="Level: enter the penalties (they can’t be level).";return;}
+    closeScore();
+    hist.push(snap());
+    S.vol=false;S.a=a;S.b=b;
+    if(FC()){if(pens){S.per=2;S.pa=pa;S.pb=pb;}else if(S.per===2)S.per=0;fcEnd();return;}
+    if(NB()){nbEnd();return;}
+    ppEnd(a>b?0:1);render();callout(-1);
+  });
+  $("seLive").addEventListener("click",function(){
+    var v=seRead();if(!v)return;
+    closeScore();
+    hist.push(snap());
+    S.vol=false;S.a=v[0];S.b=v[1];
+    /* Ping pong: a score that finishes the game by the rules ends it. */
+    var w=SP()?-1:winner();
+    if(w>=0)ppEnd(w);
+    render();notice("Score set to "+v[0]+"–"+v[1]);callout(-1);
+  });
   $("mBack").addEventListener("click",function(){closeMenu();closeSetup();});
   $("setupMenu").addEventListener("click",openMenu);
   $("mStats").addEventListener("click",function(){closeMenu();openStats();});
