@@ -69,7 +69,7 @@
 <!-- Court -->
 <main class="court" id="court">
   <section class="half" id="s1" role="button" tabindex="0" aria-label="Add point for red side">
-    <i class="cl" aria-hidden="true"></i><i class="cc" aria-hidden="true"></i>
+    <i class="cl" aria-hidden="true"></i><i class="cc" aria-hidden="true"></i><i class="wm" aria-hidden="true" hidden></i>
     <div class="top"><span class="nm" id="nm1"><span class="nt">…</span><span class="stk"></span></span><span class="srv" aria-hidden="true"><b></b>Serving</span><span class="dots" id="dots1" aria-hidden="true"></span><span class="nbtn"><button type="button" data-v="1" aria-label="1 point">+1</button><button type="button" data-v="2" aria-label="2 points">+2</button><button type="button" data-v="3" aria-label="3 points">+3</button></span></div>
     <div class="score" id="a"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
     <div class="hl" aria-hidden="true"></div>
@@ -87,7 +87,7 @@
     <button class="ib" id="menuBtn" aria-label="Menu" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   </div>
   <section class="half" id="s2" role="button" tabindex="0" aria-label="Add point for black side">
-    <i class="cl" aria-hidden="true"></i><i class="cc" aria-hidden="true"></i>
+    <i class="cl" aria-hidden="true"></i><i class="cc" aria-hidden="true"></i><i class="wm" aria-hidden="true" hidden></i>
     <div class="top"><span class="nm" id="nm2"><span class="nt">…</span><span class="stk"></span></span><span class="srv" aria-hidden="true"><b></b>Serving</span><span class="dots" id="dots2" aria-hidden="true"></span><span class="nbtn"><button type="button" data-v="1" aria-label="1 point">+1</button><button type="button" data-v="2" aria-label="2 points">+2</button><button type="button" data-v="3" aria-label="3 points">+3</button></span></div>
     <div class="score" id="b"><span class="cards" aria-hidden="true"></span><span class="sr">0</span></div>
     <div class="hl" aria-hidden="true"></div>
@@ -143,6 +143,8 @@
       <button class="rc hso" type="button" data-k="hw"><small>Word</small><b></b><span class="rd" aria-hidden="true"></span></button>
       <button class="rc hso" type="button" data-k="hbo"><small>Format</small><b></b><span class="rd" aria-hidden="true"></span></button>
       <button class="rc hso wide" type="button" data-k="hf"><small>First shot</small><b></b><span class="rd" aria-hidden="true"></span></button>
+      <button class="rc fco cpk" type="button" id="cpk0"><span class="crs" aria-hidden="true"></span><span class="cw"><small></small><b></b><span></span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="rc fco cpk" type="button" id="cpk1"><span class="crs" aria-hidden="true"></span><span class="cw"><small></small><b></b><span></span></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       <label class="rc spo club"><small id="clubL0">Club</small><input id="club0" maxlength="24" placeholder="Optional" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label>
       <label class="rc spo club"><small id="clubL1">Club</small><input id="club1" maxlength="24" placeholder="Optional" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label>
     </div>
@@ -178,6 +180,18 @@
     <div class="note" id="pickNote" aria-live="polite"></div>
     <div class="grid" id="pickGrid"></div>
     <div class="cap" id="pickCap"></div>
+  </div>
+</div>
+
+<!-- FC club picker: leagues, then clubs, search across all (app.js: openClubP, renderClubP) -->
+<div class="scrim" id="clubP" hidden>
+  <div class="sheet picker clubp" role="dialog" aria-modal="true" aria-labelledby="cpT">
+    <div class="grab"></div>
+    <div class="hd cph"><button class="x" id="cpBack" type="button" aria-label="Back to leagues" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><div class="t"><h2><span class="pdot" id="cpDot" aria-hidden="true"></span><span id="cpT">Club</span></h2><small id="cpS"></small></div><button class="x" id="cpX" type="button" aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="srch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="cpQ" type="search" placeholder="Search clubs" aria-label="Search clubs" autocomplete="off" autocapitalize="words" enterkeyhint="search"></label>
+    <div class="cpb" id="cpBody" aria-live="polite"></div>
+    <form class="addrow" id="cpType" hidden autocomplete="off"><input id="cpTypeIn" maxlength="24" placeholder="Club name" aria-label="Club name" autocapitalize="words" enterkeyhint="done"><button class="btn" type="submit">Use</button></form>
+    <div class="cpf"><button class="btn soft" type="button" id="cpTypeB">Type a club</button><button class="btn soft" type="button" id="cpNone">No club</button></div>
   </div>
 </div>
 

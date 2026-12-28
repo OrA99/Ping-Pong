@@ -3,6 +3,7 @@
      the network at launch) and a fresh copy is fetched in the background, so a new deploy shows
      on the next open. With nothing saved yet, the network is used.
    - Files that never change (fonts, icons, lib/supabase.js 2.119.2): saved copy first.
+   - FC clubs (clubs/clubs.json): as the app files.
    - Database calls (Supabase) and anything else: not touched.
    Bump VERSION when a fixed file (font, icon, lib/supabase.js) changes. */
 var VERSION = "wts-5";
@@ -61,4 +62,6 @@ self.addEventListener("fetch", function (e) {
   if (req.mode === "navigate") { e.respondWith(savedThenRefresh(e, req, "index.html")); return; }
   if (SHELL.indexOf(path) > -1) { e.respondWith(savedThenRefresh(e, req, path)); return; }
   if (FIXED.indexOf(path) > -1 || VOSK.indexOf(path) > -1) { e.respondWith(cacheFirst(req)); return; }
+  /* FC clubs: the list like the app files (a change shows on the next open). */
+  if (path === "clubs/clubs.json") { e.respondWith(savedThenRefresh(e, req, path)); return; }
 });

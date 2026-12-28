@@ -611,6 +611,8 @@
   function legs2(){return FC()&&set.fmt===2&&(S.over?M.n===2:M.n===1);}
   /* FC clubs for this match (typed on New match, optional). */
   var CL=["",""];
+  /* FC: the picked clubs' ids in clubs/clubs.json (empty for a typed club or none). */
+  var CK=["",""];
   function gameNo(){return M.w[0]+M.w[1]+(S.over?0:1);}
   function server(){
     var t=S.a+S.b, dp=set.pts-1, dl=2*dp;
@@ -645,10 +647,10 @@
      Saved whenever it changes; older than 12 hours it is not resumed. */
   var gameKey="";
   function saveGame(){
-    var k=JSON.stringify([S,M,hist,sel,set.pts,set.every,set.bo,GK,set.fmt,set.dec,set.nbo,CL,set.hw,set.hbo]);
+    var k=JSON.stringify([S,M,hist,sel,set.pts,set.every,set.bo,GK,set.fmt,set.dec,set.nbo,CL,CK,set.hw,set.hbo]);
     if(k===gameKey)return;
     gameKey=k;
-    if(hub)lset(K("ppgame"),JSON.stringify({S:S,M:M,hist:hist,sel:sel,pts:set.pts,every:set.every,bo:set.bo,kind:GK,fmt:set.fmt,dec:set.dec,nbo:set.nbo,hw:set.hw,hbo:set.hbo,cl:CL,t:Date.now()}));
+    if(hub)lset(K("ppgame"),JSON.stringify({S:S,M:M,hist:hist,sel:sel,pts:set.pts,every:set.every,bo:set.bo,kind:GK,fmt:set.fmt,dec:set.dec,nbo:set.nbo,hw:set.hw,hbo:set.hbo,cl:CL,ck:CK,t:Date.now()}));
   }
   function loadGame(){
     var g=hub?lj(K("ppgame"),null):null;
@@ -667,6 +669,7 @@
     if([1,2,3].indexOf(g.fmt)>-1)set.fmt=g.fmt;
     if(["none","etp","pen"].indexOf(g.dec)>-1)set.dec=g.dec;
     CL=Array.isArray(g.cl)?[String(g.cl[0]||"").slice(0,24),String(g.cl[1]||"").slice(0,24)]:["",""];
+    CK=Array.isArray(g.ck)?[ckOk(g.ck[0]),ckOk(g.ck[1])]:["",""];
     hist=Array.isArray(g.hist)?g.hist.filter(function(x){return typeof x==="string";}):[];
     if(g.pts===11||g.pts===21)set.pts=g.pts;
     if([1,2,5].indexOf(g.every)>-1)set.every=g.every;
@@ -761,12 +764,60 @@
   }
   function streakTxt(n){return n>=2?n+" wins in a row":"";}
   /* The club (FC) or team (NBA) a player used in their latest game of that kind, for New match to fill in. */
-  function lastClub(id){
-    if(!id)return "";
+  function lastClub(id){return lastCx(id)[0];}
+  /* FC: [name, club id] from that latest game (the id is empty for a typed club). */
+  function lastCx(id){
+    if(!id)return ["",""];
     for(var i=0;i<DB.games.length;i++){var g=DB.games[i];if((g.kind||"pp")!==kind()||!g.x)continue;
-      if(g.p1===id)return String(g.x.c1||"");if(g.p2===id)return String(g.x.c2||"");}
-    return "";
+      if(g.p1===id)return [String(g.x.c1||""),ckOk(g.x.k1)];if(g.p2===id)return [String(g.x.c2||""),ckOk(g.x.k2)];}
+    return ["",""];
   }
+  function ckOk(k){k=String(k||"");return /^[a-z0-9]{2,12}$/.test(k)?k:"";}
+
+  /* ---------- FC clubs: leagues, clubs and crests ----------
+     clubs/clubs.json (written by hand, no outside data) lists leagues {k key, n name, s short mark,
+     c color, t "clubs"/"teams"} and clubs [id, name, league key, color 1, color 2, code, other names].
+     Crests aren't real logos: each is a drawn shield in the club's two colors with its code (crestUrl).
+     Loaded on first need. */
+  var CDB=null, cdbP=null, cdbErr=false;
+  function loadClubs(){
+    if(CDB||cdbP)return;
+    cdbP=fetch("clubs/clubs.json").then(function(r){return r.ok?r.json():null;}).then(function(d){
+      cdbP=null;
+      if(!d||!Array.isArray(d.l)||!Array.isArray(d.c)){cdbErr=true;}
+      else{
+        CDB={l:d.l,c:[],by:{},lg:{}};
+        d.l.forEach(function(l){CDB.lg[l.k]=l;});
+        d.c.forEach(function(r){if(!Array.isArray(r)||!ckOk(r[0])||!CDB.lg[r[2]])return;
+          var c={i:r[0],n:String(r[1]).slice(0,24),l:r[2],c1:hexOk(r[3]),c2:hexOk(r[4]),s:String(r[5]||"").slice(0,4),a:r[6]?String(r[6]):"",b:1};
+          CDB.c.push(c);CDB.by[c.i]=c;});
+      }
+      renderSetup();renderClubP();render();
+      if(!$("stats").hidden)renderStats();
+    },function(){cdbP=null;cdbErr=true;renderClubP();});
+  }
+  function hexOk(h){return /^#[0-9a-f]{6}$/i.test(h)?h:"#8a94a6";}
+  /* Dark text on light colors, white on dark ones. */
+  function lightHex(h){var n=parseInt(h.slice(1),16);return (0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))>170;}
+  var crestC={};
+  function crestUrl(c){
+    if(crestC[c.i])return crestC[c.i];
+    var lt=lightHex(c.c1), fs=c.s.length>3?8.6:10.5;
+    var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 45">'+
+      '<path d="M20 2 L37 7 V22 C37 33 29 40 20 43 C11 40 3 33 3 22 V7 Z" fill="'+c.c1+'" stroke="'+c.c2+'" stroke-width="2.4"/>'+
+      '<path d="M20 2 L37 7 V22 C37 33 29 40 20 43 Z" fill="'+c.c2+'" opacity=".9"/>'+
+      '<path d="M20 2 L37 7 V22 C37 33 29 40 20 43 C11 40 3 33 3 22 V7 Z" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1"/>'+
+      '<text x="20" y="27" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="'+fs+'" fill="'+(lt?"#10213a":"#fff")+'" stroke="'+(lt?"#fff":"#10213a")+'" stroke-width="2.2" paint-order="stroke">'+c.s.replace(/[^A-Z0-9]/gi,"")+'</text></svg>';
+    return crestC[c.i]="data:image/svg+xml,"+encodeURIComponent(svg);
+  }
+  function club(k){return CDB&&k&&CDB.by[k]||null;}
+  function crest(k,cls){
+    var c=club(k);if(!c||!c.b)return null;
+    var im=el("img",cls||"crest");im.src=crestUrl(c);im.alt="";im.draggable=false;
+    return im;
+  }
+  /* For search: lowercase, accents dropped. */
+  function fold(t){return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();}
   function leadText(n1,n2,r){
     if(!r[0]&&!r[1])return "First match-up";
     if(r[0]===r[1])return "Tied "+r[0]+"–"+r[1];
@@ -885,6 +936,8 @@
     if(S.et)x.et=true;
     if(CL[0])x.c1=CL[0];
     if(CL[1])x.c2=CL[1];
+    if(CL[0]&&CK[0])x.k1=CK[0];
+    if(CL[1]&&CK[1])x.k2=CK[1];
     var g={p1:sel[0],p2:sel[1],n1:nm[0],n2:nm[1],a:S.a,b:S.b,t:Date.now(),kind:"fc",x:Object.keys(x).length?x:null}, gr=gw(g);
     if(set.fmt===2){
       M.agg=[M.agg[0]+S.a,M.agg[1]+S.b];
@@ -1023,6 +1076,7 @@
     return "Single game · to "+set.pts;
   }
   function render(){
+    if(FC()&&(CK[0]||CK[1])&&!CDB&&!cdbErr)loadClubs();
     var nm=names(), sv=server(), w=winner(), ready=both(), gp=gamePoint(), live=ready&&!S.over;
     var deuce=S.a>=set.pts-1&&S.b>=set.pts-1, left=servesLeft();
     if(S.vol)live=false;
@@ -1052,7 +1106,14 @@
       /* During the volley both sides show a gold "Won the volley?" badge to tap. */
       h.classList.toggle("vol",!!S.vol&&ready);
       h.querySelector(".srv").lastChild.textContent=S.vol?"Won the volley?":"Serving";
-      h.querySelector(".side").textContent=SP()&&CL[i]?CL[i]:capw(SC[i]);
+      var sd=h.querySelector(".side"), sk=FC()&&CL[i]?CK[i]:"", skey=(SP()&&CL[i]?CL[i]:capw(SC[i]))+"|"+(club(sk)?sk:"");
+      if(sd.getAttribute("data-k")!==skey){
+        sd.setAttribute("data-k",skey);sd.textContent="";
+        var ci=sk?crest(sk):null;if(ci)sd.appendChild(ci);
+        sd.appendChild(document.createTextNode(SP()&&CL[i]?CL[i]:capw(SC[i])));
+        /* A big faint crest behind the score. */
+        var wm=h.querySelector(".wm");wm.style.backgroundImage=ci?'url("'+ci.src+'")':"";wm.hidden=!ci;
+      }
       h.setAttribute("aria-label",(S.over?"Start next game":S.vol?nm[i]+" won the volley: serves first":(HS()?nm[i]+(shooter()===i?" shoots":" waits")+", "+(i?S.b:S.a)+" letters":(FC()?(S.per===2?"Penalty scored by ":"Goal for "):NB()?"2 points for ":"Point for ")+nm[i]))+", "+SC[i]+" side"+(srv?", serving":""));
       /* Serve dots: filled = serves left before it switches (not shown from deuce or with every 1). */
       var d=$("dots"+(i+1)), k=srv&&set.every>1&&!deuce?set.every:0;
@@ -1338,7 +1399,7 @@
   /* ---------- Overlays: shared open/close ---------- */
   /* Everything behind the open sheet or screen is inert, so Tab and screen
      readers stay inside it. The topmost one wins: panels, picker, then screens. */
-  var LAYERS=["auth","hubP","settings","stats","picker","scoreE","menu","setup","over"];
+  var LAYERS=["auth","hubP","settings","stats","clubP","picker","scoreE","menu","setup","over"];
   function syncInert(){
     var top=null;
     for(var i=0;i<LAYERS.length;i++)if(!$(LAYERS[i]).hidden){top=LAYERS[i];break;}
@@ -1377,6 +1438,7 @@
     if(!$("hubP").hidden)closeHub();
     else if(!$("settings").hidden)hide("settings");
     else if(!$("stats").hidden)hide("stats");
+    else if(!$("clubP").hidden)closeClubP();
     else if(!$("picker").hidden)closePicker();
     else if(!$("scoreE").hidden)closeScore();
     else if(!$("menu").hidden)closeMenu();
@@ -1496,6 +1558,7 @@
     $("over").classList.toggle("wk",!dr&&SC[w]==="black");
     $("over").style.setProperty("--wc",wc);document.documentElement.style.setProperty("--wc",wc);
     $("ovK").textContent=fcKicker();
+    var wcr=!dr&&CL[w]?crest(CK[w],"crest ovc"):null;if(wcr)$("ovK").insertBefore(wcr,$("ovK").firstChild);
     var L=dr?(leg1?["1st leg","ends","level"]:set.fmt===2?["The tie","ends","level"]:["It’s a","","draw"])
       :[nm[w],S.pen?"wins on":"wins the",S.pen?"penalties":leg1?"1st leg":set.fmt===2?"tie":set.fmt===3&&!M.done?"game":"match"];
     var h=$("ovW");h.innerHTML="";
@@ -1687,16 +1750,19 @@
   function pickNote(t){$("pickNote").textContent=t;clearTimeout(pnT);if(t)pnT=setTimeout(function(){$("pickNote").textContent="";},3500);}
   function openSetup(){
     su={sel:[sel[0],sel[1]],first:"vol",bo:set.bo,pts:set.pts,every:set.every,kind:GK,fmt:set.fmt,dec:set.dec,nbo:set.nbo,hw:set.hw,hbo:set.hbo,hf:0,c:null};
-    su.c=SP()&&both()?[CL[0],CL[1]]:[lastClub(sel[0]),lastClub(sel[1])];
+    var c0=lastCx(sel[0]), c1=lastCx(sel[1]);
+    su.c=SP()&&both()?[CL[0],CL[1]]:[c0[0],c1[0]];
+    su.k=FC()&&both()?[CK[0],CK[1]]:[c0[1],c1[1]];
+    loadClubs();
     setupNote(locked()?"Starting a new match ends the current one.":"");
     renderSetup();show("setup","#start");$("setup").scrollTop=0;
   }
-  function closeSetup(){closePicker();hide("setup");su=null;listen();}
+  function closeSetup(){closePicker();closeClubP();hide("setup");su=null;listen();}
   function setupOk(){return !!(su&&DB.players[su.sel[0]]&&DB.players[su.sel[1]]&&su.sel[0]!==su.sel[1]);}
   /* Picking the other side's player swaps the two sides. */
   function pickSetup(i,id){
-    if(su.sel[1-i]===id){su.sel[1-i]=su.sel[i];var c=su.c[i];su.c[i]=su.c[1-i];su.c[1-i]=c;}
-    else if(su.sel[i]!==id)su.c[i]=lastClub(id);
+    if(su.sel[1-i]===id){su.sel[1-i]=su.sel[i];var c=su.c[i];su.c[i]=su.c[1-i];su.c[1-i]=c;c=su.k[i];su.k[i]=su.k[1-i];su.k[1-i]=c;}
+    else if(su.sel[i]!==id){var lc=lastCx(id);su.c[i]=lc[0];su.k[i]=lc[1];}
     su.sel[i]=id;renderSetup();
   }
   /* Wins in the game being looked at: ping pong keeps a lifetime count, FC counts its saved games. */
@@ -1754,6 +1820,14 @@
     [0,1].forEach(function(i){
       var nn=pname(su.sel[i]);$("clubL"+i).textContent=(nn?nn+"’s ":"")+(su.kind==="nba"?(nn?"team":"Team"):(nn?"club":"Club"));
       var inp=$("club"+i);if(document.activeElement!==inp)inp.value=su.c[i]||"";
+      /* FC: the club card (crest, club, league), which opens the club picker. */
+      var cb=$("cpk"+i), cr=cb.querySelector(".crs"), cc=club(su.k[i]), ci=su.c[i]?crest(su.k[i],"crest"):null;
+      cr.innerHTML="";cr.classList.toggle("none",!ci);
+      if(ci)cr.appendChild(ci);else cr.textContent=su.c[i]?initials(su.c[i]).slice(0,1):"+";
+      cb.querySelector("small").textContent=(nn?nn+"’s ":"")+(nn?"club":"Club");
+      var cn=cb.querySelector("b");cn.textContent=su.c[i]||"Choose club";cn.classList.toggle("ph",!su.c[i]);
+      cb.querySelector(".cw>span").textContent=su.c[i]?(cc&&cc.n===su.c[i]&&CDB.lg[cc.l]?CDB.lg[cc.l].n:"Typed in"):"Optional";
+      cb.setAttribute("aria-label",(nn?nn+"’s club: ":"Club: ")+(su.c[i]||"none")+". Change");
     });
     $("setupH2h").hidden=!ok;
     $("setup").querySelectorAll(".rc[data-k]").forEach(function(c){
@@ -1776,6 +1850,125 @@
     renderPicker();show("picker",".pt.selr,.pt.selk,#pickX");
   }
   function closePicker(){hide("picker");}
+
+  /* ---------- FC club picker (sheet #clubP): leagues, then clubs; search across all ----------
+     Picking the other player's club swaps the two, as the player picker does with players.
+     "Type a club" keeps a free-text club (no crest), "No club" clears it. */
+  var cp={side:0,lg:null,type:false};
+  function openClubP(i){
+    if(!su)return;
+    cp={side:i,lg:null,type:false};
+    var c=club(su.k[i]);if(c&&c.n===su.c[i])cp.lg=c.l;
+    $("cpQ").value="";$("cpTypeIn").value="";
+    loadClubs();show("clubP","#cpQ");renderClubP();
+    $("cpBody").scrollTop=0;
+  }
+  function closeClubP(){hide("clubP");}
+  function pickClub(name,id){
+    var i=cp.side;
+    if(id&&su.k[1-i]===id&&su.c[1-i]){su.c[1-i]=su.c[i];su.k[1-i]=su.k[i];}
+    su.c[i]=name;su.k[i]=id||"";
+    closeClubP();renderSetup();
+  }
+  /* The clubs this player used most recently (newest first), for the top of the league list. */
+  function recentClubs(pid){
+    var out=[], seen={};
+    for(var j=0;j<DB.games.length&&out.length<6;j++){
+      var g=DB.games[j];if(g.kind!=="fc"||!g.x)continue;
+      var k=g.p1===pid?ckOk(g.x.k1):g.p2===pid?ckOk(g.x.k2):"";
+      if(k&&!seen[k]&&club(k)){seen[k]=1;out.push(club(k));}
+    }
+    return out;
+  }
+  function crestOr(c,cls){var im=c.b?crest(c.i,cls):null;if(im)return im;var e=el("span",(cls||"crest")+" blank");e.setAttribute("aria-hidden","true");return e;}
+  /* A name with the searched part highlighted (text nodes only, no HTML from data). */
+  function hiName(n,q){
+    var b=el("b"), f=fold(n), at=q?f.indexOf(q):-1;
+    if(at<0){b.textContent=n;return b;}
+    b.appendChild(document.createTextNode(n.slice(0,at)));b.appendChild(el("em",null,n.slice(at,at+q.length)));b.appendChild(document.createTextNode(n.slice(at+q.length)));
+    return b;
+  }
+  function renderClubP(){
+    if(!su||$("clubP").hidden)return;
+    var i=cp.side, nn=pname(su.sel[i]), uc=sideCols(su.sel[0],su.sel[1]), lg=CDB&&cp.lg?CDB.lg[cp.lg]:null;
+    var q=fold($("cpQ").value.trim()), body=$("cpBody"), cur=su.k[i], oth=su.k[1-i]&&su.c[1-i]?su.k[1-i]:"";
+    $("cpDot").style.background=HEX[uc[i]];
+    $("cpT").textContent=lg?lg.n:(nn?nn+"’s club":"Club");
+    var cnt=lg?CDB.c.filter(function(c){return c.l===lg.k;}).length:0;
+    $("cpS").textContent=lg?(nn?nn+"’s club · ":"")+cnt+" "+(lg.t||"clubs"):"Choose a league";
+    $("cpBack").hidden=!lg;
+    $("cpQ").placeholder=CDB?"Search "+CDB.c.length+" clubs and teams":"Search clubs";
+    $("cpType").hidden=!cp.type;$("cpTypeB").hidden=cp.type;
+    body.innerHTML="";
+    if(!CDB){body.appendChild(el("div","note",cdbErr?"Clubs couldn’t load. Type a club instead.":"Loading clubs…"));return;}
+    function tile(c){
+      var t=el("button","ct"+(c.i===cur&&su.c[i]?" sel":"")+(c.i===oth?" oth":""));t.type="button";
+      t.style.setProperty("--pc",HEX[uc[i]]);
+      if(c.i===cur&&su.c[i]){var ck=el("span","ck");ck.innerHTML=CHECK;t.appendChild(ck);}
+      if(c.i===oth){var ob=el("span","ob",pname(su.sel[1-i])||"Other");ob.style.background=HEX[uc[1-i]];t.appendChild(ob);}
+      t.appendChild(crestOr(c,"crest"));t.appendChild(el("b",null,c.n));
+      t.setAttribute("aria-label",c.n+(c.i===cur&&su.c[i]?", picked":c.i===oth?", "+(pname(su.sel[1-i])||"other player")+"’s club: picking it swaps":""));
+      t.addEventListener("click",function(){pickClub(c.n,c.i);});
+      return t;
+    }
+    if(q){
+      var hits=CDB.c.filter(function(c){return (fold(c.n).indexOf(q)>-1||(c.a&&fold(c.a).indexOf(q)>-1));})
+        .sort(function(x,y){return (fold(x.n).indexOf(q)===0?0:1)-(fold(y.n).indexOf(q)===0?0:1)||x.n.localeCompare(y.n);}).slice(0,40);
+      body.appendChild(el("div","sec",hits.length?hits.length+(hits.length===1?" club":" clubs"):"No club matches"));
+      var ls=el("div","clist");
+      hits.forEach(function(c){
+        var r=el("button","cli"+(c.i===cur&&su.c[i]?" sel":""));r.type="button";
+        r.appendChild(crestOr(c,"crest"));
+        var m=el("span","m");m.appendChild(hiName(c.n,q));m.appendChild(el("span",null,CDB.lg[c.l]?CDB.lg[c.l].n:""));r.appendChild(m);
+        if(c.i===oth)r.appendChild(el("span","badge",pname(su.sel[1-i])||"Other"));
+        r.addEventListener("click",function(){pickClub(c.n,c.i);});
+        ls.appendChild(r);
+      });
+      /* The typed text as a club name, so a search never ends with nothing to pick. */
+      var typed=clubName($("cpQ").value);
+      var u=el("button","cli type");u.type="button";
+      u.appendChild(el("span","crest blank ty","Aa"));
+      var um=el("span","m");um.appendChild(el("b",null,"Use “"+typed+"” as the club"));um.appendChild(el("span",null,"No crest · as typed"));u.appendChild(um);
+      u.addEventListener("click",function(){pickClub(typed,"");});
+      ls.appendChild(u);
+      body.appendChild(ls);
+      return;
+    }
+    if(lg){
+      var g=el("div","cgrid");
+      CDB.c.filter(function(c){return c.l===lg.k;}).forEach(function(c){g.appendChild(tile(c));});
+      body.appendChild(g);
+      return;
+    }
+    var rc=recentClubs(su.sel[i]);
+    if(rc.length){
+      body.appendChild(el("div","sec",(nn?nn+"’s":"Recent")+" recent"));
+      var rw=el("div","recent");
+      rc.forEach(function(c){var b=el("button","rch"+(c.i===cur&&su.c[i]?" sel":""));b.type="button";b.appendChild(crestOr(c,"crest"));b.appendChild(el("span",null,c.n));b.addEventListener("click",function(){pickClub(c.n,c.i);});rw.appendChild(b);});
+      body.appendChild(rw);
+    }
+    body.appendChild(el("div","sec","Leagues"));
+    var lgg=el("div","lgrid");
+    CDB.l.forEach(function(l){
+      var n=CDB.c.filter(function(c){return c.l===l.k;}).length;if(!n)return;
+      var b=el("button","lt");b.type="button";
+      var m=el("span","lm");
+      m.style.background=l.c||"var(--net)";m.textContent=l.s||"";
+      b.appendChild(m);b.appendChild(el("b",null,l.n));b.appendChild(el("span",null,n+" "+(l.t||"clubs")));
+      b.setAttribute("aria-label",l.n+", "+n+" "+(l.t||"clubs"));
+      b.addEventListener("click",function(){cp.lg=l.k;$("cpQ").value="";renderClubP();$("cpBody").scrollTop=0;});
+      lgg.appendChild(b);
+    });
+    body.appendChild(lgg);
+  }
+  [0,1].forEach(function(i){$("cpk"+i).addEventListener("click",function(){openClubP(i);});});
+  $("cpX").addEventListener("click",closeClubP);
+  $("cpBack").addEventListener("click",function(){cp.lg=null;$("cpQ").value="";renderClubP();});
+  $("cpQ").addEventListener("input",renderClubP);
+  $("cpNone").addEventListener("click",function(){pickClub("","");});
+  $("cpTypeB").addEventListener("click",function(){cp.type=true;renderClubP();$("cpTypeIn").value=$("cpQ").value||(su.k[cp.side]?"":su.c[cp.side]||"");$("cpTypeIn").focus();});
+  $("cpType").addEventListener("submit",function(e){e.preventDefault();var v=clubName($("cpTypeIn").value);if(!v)return;pickClub(v,"");});
+  $("clubP").addEventListener("click",function(e){if(e.target===$("clubP"))closeClubP();});
   $("pickX").addEventListener("click",closePicker);
   $("pickQ").addEventListener("input",function(){renderPicker();});
   var CHECK='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
@@ -1820,7 +2013,7 @@
   function ruleOpts(k,n0,n1){return k==="first"?[[0,n0],["vol","Volley"],[1,n1]]:k==="hf"?[[0,n0||"Player 1"],[1,n1||"Player 2"]]:RULES[k];}
   function ruleIx(k,o){for(var q=0;q<o.length;q++)if(String(o[q][0])===String(su[k]))return q;return 0;}
   $("kindSeg").parentNode.querySelectorAll("#kindSeg button,#bbSeg button").forEach(function(b){
-    b.addEventListener("click",function(){if(!su)return;var d=b.getAttribute("data-kind");if(d==="bb"&&isBB(su.kind))return;var k=d==="bb"?BB:okKind(d);if(k===su.kind)return;setBB(k);su.kind=k;su.c=[lastClub(su.sel[0]),lastClub(su.sel[1])];renderSetup();});
+    b.addEventListener("click",function(){if(!su)return;var d=b.getAttribute("data-kind");if(d==="bb"&&isBB(su.kind))return;var k=d==="bb"?BB:okKind(d);if(k===su.kind)return;setBB(k);su.kind=k;var c0=lastCx(su.sel[0]),c1=lastCx(su.sel[1]);su.c=[c0[0],c1[0]];su.k=[c0[1],c1[1]];renderSetup();});
   });
   [0,1].forEach(function(i){$("club"+i).addEventListener("input",function(){if(su)su.c[i]=this.value;});});
   $("setup").querySelectorAll(".rc[data-k]").forEach(function(c){
@@ -1881,6 +2074,7 @@
     if(NB())set.nbo=su.nbo;
     if(HS()){set.hw=su.hw;set.hbo=su.hbo;}
     if(SP())CL=[clubName(su.c[0]),clubName(su.c[1])];
+    CK=FC()?[CL[0]?ckOk(su.k[0]):"",CL[1]?ckOk(su.k[1]):""]:["",""];
     saveSet();
     M=newM();
     var f=su.first, su0=su;
@@ -1931,6 +2125,7 @@
       if(isBB(SK))row(BROW,"ksub","Basketball game");
     }
     VK=tab==="players"?null:SK;
+    if(SK==="fc")loadClubs();
     try{({rank:renderRank,vs:renderVs,hist:renderHist,players:renderPlayers})[tab](body);}finally{VK=null;}
   }
   /* A player's last five games, oldest first: 1 win, 0 loss, -1 draw (FC). */
@@ -2003,7 +2198,18 @@
     if(x.c1||x.c2)ex.push((x.c1||"?")+" v "+(x.c2||"?"));
     if(x.pa!=null)ex.push("pens "+x.pa+"–"+x.pb);else if(x.et)ex.push("after extra time");
     if(x.ot)ex.push(x.ot>1?x.ot+" overtimes":"overtime");
-    if(ex.length){var box=el("div","gx");box.appendChild(r);box.appendChild(el("div","gc",ex.join(" · ")));return box;}
+    if(ex.length){
+      var box=el("div","gx"), gc=el("div","gc");box.appendChild(r);
+      /* FC clubs with their crests. */
+      ex.forEach(function(t,j){
+        if(j)gc.appendChild(document.createTextNode(" · "));
+        if(j===0&&(x.c1||x.c2)&&(club(x.k1)||club(x.k2))){
+          var a1=crest(x.k1,"crest");if(a1)gc.appendChild(a1);gc.appendChild(document.createTextNode((x.c1||"?")+" v "));
+          var a2=crest(x.k2,"crest");if(a2)gc.appendChild(a2);gc.appendChild(document.createTextNode(x.c2||"?"));
+        }else gc.appendChild(document.createTextNode(t));
+      });
+      box.appendChild(gc);return box;
+    }
     return r;
   }
   /* One match in History: match score, then each game in order. gs is oldest first. */

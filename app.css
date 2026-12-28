@@ -934,3 +934,64 @@ html.horse .half:active::before{opacity:0}
 .kseg.ksub>button.on{background:var(--wood);color:#fff}
 .kseg.ksub>button{position:relative}
 .kseg.ksub>button::before{content:"";position:absolute;inset:-3px 0}
+
+/* ---------- FC club picker (Dec 2026): club cards on New match, the #clubP sheet, crests ---------- */
+#setup.fc .club{display:none}
+.crest{width:28px;height:28px;object-fit:contain;flex:none;display:inline-block}
+.crest.blank{border-radius:8px 8px 50% 50%/8px 8px 60% 60%;background:var(--line)}
+.rc.cpk{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;text-align:left;min-width:0}
+.rc.cpk .crs{width:38px;height:38px;flex:none;display:grid;place-items:center}
+.rc.cpk .crs .crest{width:38px;height:38px}
+.rc.cpk .crs.none{border-radius:12px;box-shadow:inset 0 0 0 2px var(--line);color:var(--muted);font:800 17px var(--fd)}
+.rc.cpk .cw{flex:1;min-width:0}
+.rc.cpk .cw small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:0}
+.rc.cpk .cw b{display:block;font:800 16px/1.2 var(--fd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc.cpk .cw b.ph{color:var(--muted)}
+.rc.cpk .cw>span{display:block;font:600 11px var(--ft);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc.cpk .chev{width:16px;height:16px;flex:none;color:var(--muted)}
+#clubP{z-index:12}
+.clubp{gap:10px;padding-bottom:0}
+.cph .t{flex:1;min-width:0}
+.cph h2{font:800 21px/1.15 var(--fd);display:flex;align-items:center;gap:8px;min-width:0}
+.cph h2 #cpT{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cph small{display:block;font:600 12px var(--ft);color:var(--muted);margin-top:2px}
+.pdot{width:12px;height:12px;border-radius:50%;flex:none}
+.cpb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -18px;padding:2px 18px 12px}
+.cpb .sec{font:700 13px var(--ft);color:var(--muted);margin:6px 2px 8px}
+.cpb .note{margin:10px 2px}
+.cpb .recent{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 12px;padding:2px 18px 6px;scrollbar-width:none}
+.rch{flex:none;display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 12px 4px 6px;border-radius:999px;background:var(--surf2);font:700 14px var(--fd);white-space:nowrap}
+.rch .crest{width:28px;height:28px}
+.rch.sel{box-shadow:inset 0 0 0 2px var(--ink)}
+.lgrid,.cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.lt,.ct{position:relative;min-width:0;border-radius:16px;background:var(--surf2);display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px 10px;text-align:center;transition:transform .12s}
+.lt:active,.ct:active,.cli:active,.rch:active{transform:scale(.96)}
+.lt b,.ct b{font:800 13px/1.15 var(--fd);max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.lt>span:last-child{font:600 11px var(--ft);color:var(--muted)}
+.lm{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font:800 13px var(--fd)}
+.ct .crest{width:46px;height:46px}
+.ct.sel{box-shadow:inset 0 0 0 3px var(--pc)}
+.ct .ck{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--pc);color:#fff;display:grid;place-items:center}
+.ct .ck svg.i{width:13px;height:13px;stroke-width:3.2}
+.ct.oth{opacity:.55}
+.ct .ob{position:absolute;top:6px;left:6px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:800 10px var(--fd);color:#fff;border-radius:999px;padding:2px 7px}
+.clist{border-radius:18px;background:var(--surf2);overflow:hidden}
+.cli{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px;text-align:left;border-top:1px solid var(--line)}
+.cli:first-child{border-top:0}
+.cli .crest{width:34px;height:34px}
+.cli .m{flex:1;min-width:0}
+.cli .m b{display:block;font:700 15px var(--fd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cli .m b em{font-style:normal;background:rgba(255,207,74,.5);border-radius:3px;color:inherit}
+.cli .m>span{font:600 12px var(--ft);color:var(--muted)}
+.cli.sel{box-shadow:inset 3px 0 0 var(--ink)}
+.cli .ty{display:grid;place-items:center;border-radius:10px;font:800 15px var(--fd);color:var(--muted);background:var(--surf)}
+.cpf{flex:none;display:flex;gap:8px;padding:10px 0 max(16px,env(safe-area-inset-bottom))}
+.cpf .btn.soft{flex:1;height:46px;border-radius:14px;font-size:15px}
+.clubp .addrow{flex:none}
+/* Court: the crest in the side label and a faint big crest behind the score. */
+html.fc .foot .side{display:inline-flex;align-items:center;gap:7px}
+html.fc .foot .side .crest{width:24px;height:24px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+.wm{display:none}
+html.fc .wm:not([hidden]){display:block;position:absolute;right:4%;top:50%;width:min(42%,190px);aspect-ratio:1;transform:translateY(-42%);background:center/contain no-repeat;opacity:.1;pointer-events:none}
+.ovK .crest.ovc{width:34px;height:34px;margin-right:10px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.gc .crest{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
