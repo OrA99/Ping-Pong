@@ -939,16 +939,14 @@ html.horse .half:active::before{opacity:0}
 #setup.fc .club{display:none}
 .crest{width:28px;height:28px;object-fit:contain;flex:none;display:inline-block}
 .crest.blank{border-radius:8px 8px 50% 50%/8px 8px 60% 60%;background:var(--line)}
-.rc.cpk{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;text-align:left;min-width:0}
-.rc.cpk .crs{width:38px;height:38px;flex:none;display:grid;place-items:center}
-.rc.cpk .crs .crest{width:38px;height:38px}
-.rc.cpk .crs.none{border-radius:12px;box-shadow:inset 0 0 0 2px var(--line);color:var(--muted);font:800 17px var(--fd)}
+.rc.cpk{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;min-height:56px;padding:8px 12px;border-radius:16px}
+.rc.cpk .crs{width:30px;height:34px;flex:none;display:grid;place-items:center}
+.rc.cpk .crs .crest{width:30px;height:34px}
+.rc.cpk .crs.none{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--muted);font:700 16px var(--fd)}
 .rc.cpk .cw{flex:1;min-width:0}
-.rc.cpk .cw small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:0}
-.rc.cpk .cw b{display:block;font:800 16px/1.2 var(--fd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rc.cpk .cw b.ph{color:var(--muted)}
-.rc.cpk .cw>span{display:block;font:600 11px var(--ft);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rc.cpk .chev{width:16px;height:16px;flex:none;color:var(--muted)}
+.rc.cpk .cw small{display:block;font:600 11px var(--ft);padding-right:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc.cpk .cw b{font:800 15px/1.2 var(--fd)}
+.rc.cpk .cw b.ph{color:var(--muted);font-weight:700}
 #clubP{z-index:12}
 .clubp{gap:10px;padding-bottom:0}
 .cph .t{flex:1;min-width:0}

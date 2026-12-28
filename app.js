@@ -1821,12 +1821,11 @@
       var nn=pname(su.sel[i]);$("clubL"+i).textContent=(nn?nn+"’s ":"")+(su.kind==="nba"?(nn?"team":"Team"):(nn?"club":"Club"));
       var inp=$("club"+i);if(document.activeElement!==inp)inp.value=su.c[i]||"";
       /* FC: the club card (crest, club, league), which opens the club picker. */
-      var cb=$("cpk"+i), cr=cb.querySelector(".crs"), cc=club(su.k[i]), ci=su.c[i]?crest(su.k[i],"crest"):null;
+      var cb=$("cpk"+i), cr=cb.querySelector(".crs"), ci=su.c[i]?crest(su.k[i],"crest"):null;
       cr.innerHTML="";cr.classList.toggle("none",!ci);
       if(ci)cr.appendChild(ci);else cr.textContent=su.c[i]?initials(su.c[i]).slice(0,1):"+";
-      cb.querySelector("small").textContent=(nn?nn+"’s ":"")+(nn?"club":"Club");
-      var cn=cb.querySelector("b");cn.textContent=su.c[i]||"Choose club";cn.classList.toggle("ph",!su.c[i]);
-      cb.querySelector(".cw>span").textContent=su.c[i]?(cc&&cc.n===su.c[i]&&CDB.lg[cc.l]?CDB.lg[cc.l].n:"Typed in"):"Optional";
+      cb.querySelector("small").textContent=nn||"Club";
+      var cn=cb.querySelector("b");cn.textContent=su.c[i]||"Pick club";cn.classList.toggle("ph",!su.c[i]);
       cb.setAttribute("aria-label",(nn?nn+"’s club: ":"Club: ")+(su.c[i]||"none")+". Change");
     });
     $("setupH2h").hidden=!ok;
@@ -1860,7 +1859,7 @@
     cp={side:i,lg:null,type:false};
     var c=club(su.k[i]);if(c&&c.n===su.c[i])cp.lg=c.l;
     $("cpQ").value="";$("cpTypeIn").value="";
-    loadClubs();show("clubP","#cpQ");renderClubP();
+    loadClubs();show("clubP","#cpX");renderClubP();
     $("cpBody").scrollTop=0;
   }
   function closeClubP(){hide("clubP");}
