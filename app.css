@@ -993,3 +993,112 @@ html.fc .foot .side .crest{width:24px;height:24px;filter:drop-shadow(0 1px 1px r
 html.fc .wm:not([hidden]){display:block;position:absolute;right:4%;top:50%;width:min(42%,190px);aspect-ratio:1;transform:translateY(-42%);background:center/contain no-repeat;opacity:.1;pointer-events:none}
 .ovK .crest.ovc{width:34px;height:34px;margin-right:10px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
 .gc .crest{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
+
+/* ---------- Liquid Glass (Dec 2026, at the user's request, from an apple-design mockup) ----------
+   Translucent surfaces with a bright rim and a soft top highlight over a soft color field; the
+   picked option of a switch is a raised clear "lens"; sheets float with round corners; buttons are
+   capsules. Real blur (backdrop-filter) only where something moves or scrolls behind: sheets, sticky
+   headers and tabs, the court's net bar and name tags, the chips on the small table, popovers. Cards
+   over the still color field are only translucent (blur there would cost and show nothing).
+   Reduce Transparency makes it all solid; Increase Contrast gives every surface a clear edge. */
+:root{
+  --g-fill:rgba(255,255,255,.6); --g-fill2:rgba(255,255,255,.4); --g-rim:rgba(255,255,255,.85);
+  --g-lens:rgba(255,255,255,.95); --g-sheet:rgba(248,251,255,.74); --g-head:rgba(238,242,248,.72);
+  --g-well:rgba(118,128,150,.14); --g-scrim:rgba(16,33,58,.22);
+  --g-sh:0 1px 0 rgba(255,255,255,.9) inset,0 8px 24px rgba(16,33,58,.09),0 1px 2px rgba(16,33,58,.07);
+  --g-shS:0 1px 0 rgba(255,255,255,.95) inset,0 3px 10px rgba(16,33,58,.10);
+  --g-lensSh:0 1px 0 #fff inset,0 3px 10px rgba(16,33,58,.16),0 0 0 .5px rgba(16,33,58,.08);
+  --g-blur:blur(22px) saturate(180%); --g-blurL:blur(40px) saturate(190%);
+  --mesh:radial-gradient(60% 40% at 10% 0%,rgba(120,170,255,.42),transparent 70%),
+    radial-gradient(50% 35% at 100% 22%,rgba(255,170,130,.34),transparent 70%),
+    radial-gradient(60% 45% at 30% 100%,rgba(130,220,200,.32),transparent 70%),#eef2f8;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --g-fill:rgba(40,58,88,.5); --g-fill2:rgba(30,45,70,.55); --g-rim:rgba(255,255,255,.12);
+    --g-lens:rgba(255,255,255,.16); --g-sheet:rgba(18,30,50,.74); --g-head:rgba(10,19,34,.7);
+    --g-well:rgba(255,255,255,.08); --g-scrim:rgba(0,0,0,.45);
+    --g-sh:0 1px 0 rgba(255,255,255,.1) inset,0 10px 28px rgba(0,0,0,.35);
+    --g-shS:0 1px 0 rgba(255,255,255,.12) inset,0 4px 12px rgba(0,0,0,.3);
+    --g-lensSh:0 1px 0 rgba(255,255,255,.22) inset,0 3px 10px rgba(0,0,0,.35);
+    --mesh:radial-gradient(60% 40% at 10% 0%,rgba(40,90,200,.35),transparent 70%),
+      radial-gradient(50% 35% at 100% 22%,rgba(200,80,50,.22),transparent 70%),
+      radial-gradient(60% 45% at 30% 100%,rgba(30,150,130,.22),transparent 70%),#0a1322;
+  }
+}
+:root[data-theme="dark"]{
+  --g-fill:rgba(40,58,88,.5); --g-fill2:rgba(30,45,70,.55); --g-rim:rgba(255,255,255,.12);
+  --g-lens:rgba(255,255,255,.16); --g-sheet:rgba(18,30,50,.74); --g-head:rgba(10,19,34,.7);
+  --g-well:rgba(255,255,255,.08); --g-scrim:rgba(0,0,0,.45);
+  --g-sh:0 1px 0 rgba(255,255,255,.1) inset,0 10px 28px rgba(0,0,0,.35);
+  --g-shS:0 1px 0 rgba(255,255,255,.12) inset,0 4px 12px rgba(0,0,0,.3);
+  --g-lensSh:0 1px 0 rgba(255,255,255,.22) inset,0 3px 10px rgba(0,0,0,.35);
+  --mesh:radial-gradient(60% 40% at 10% 0%,rgba(40,90,200,.35),transparent 70%),
+    radial-gradient(50% 35% at 100% 22%,rgba(200,80,50,.22),transparent 70%),
+    radial-gradient(60% 45% at 30% 100%,rgba(30,150,130,.22),transparent 70%),#0a1322;
+}
+.screen,.panel{background:var(--mesh)}
+.pin>.hd{background:var(--g-head);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur)}
+/* Cards and lists: translucent glass */
+.rc,.rec,.card,.grp,.list,.pod .blk,.ainv{background:var(--g-fill);box-shadow:var(--g-sh);outline:1px solid var(--g-rim);outline-offset:-1px}
+.rc{border-radius:22px}
+.pod.p1 .blk{background:linear-gradient(rgba(255,214,90,.95),rgba(217,154,6,.92));outline-color:rgba(255,255,255,.6)}
+/* Switches and tabs: a glass track and a raised lens */
+.seg,.tabs{background:var(--g-fill2);border-radius:999px;box-shadow:var(--g-sh);outline:1px solid var(--g-rim);outline-offset:-1px}
+.tabs{-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);box-shadow:var(--g-sh)}
+.seg>button,.tabs button{border-radius:999px}
+.seg>button.on,.tabs button.on{background:var(--g-lens);color:var(--ink);box-shadow:var(--g-lensSh)}
+.kseg.ksub>button.on{background:var(--g-lens);color:var(--ink)}
+.seg.mini{border-radius:999px}
+.seg.mini>button{border-radius:999px}
+/* Buttons: capsules; the primary one tinted orange glass */
+.cta{border-radius:999px;background:linear-gradient(180deg,#f2703f,#e4501f);
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 -2px 6px rgba(120,30,0,.22) inset,0 10px 24px rgba(228,80,31,.32)}
+.setup #start{box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 10px 24px rgba(228,80,31,.32)}
+.btn{border-radius:999px}
+.btn.soft,.cta.soft,.cta.line2{background:var(--g-fill);color:var(--ink);box-shadow:var(--g-shS);outline:1px solid var(--g-rim);outline-offset:-1px}
+.x,.ib{border-radius:999px;background:var(--g-fill);color:var(--ink);box-shadow:var(--g-shS);outline:1px solid var(--g-rim);outline-offset:-1px}
+.ic{background:var(--g-fill);border-radius:12px;box-shadow:var(--g-shS);outline:1px solid var(--g-rim);outline-offset:-1px}
+.srch{border-radius:999px;background:var(--g-well)}
+/* Sheets float above the page */
+.scrim{background:var(--g-scrim)}
+.sheet{background:var(--g-sheet);-webkit-backdrop-filter:var(--g-blurL);backdrop-filter:var(--g-blurL);border-radius:34px;
+  width:calc(100% - 16px);margin:0 8px max(8px,env(safe-area-inset-bottom));max-height:calc(100% - 28px);
+  box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 20px 60px rgba(16,33,58,.25);outline:1px solid var(--g-rim);outline-offset:-1px}
+.hpop{background:var(--g-sheet);-webkit-backdrop-filter:var(--g-blurL);backdrop-filter:var(--g-blurL);outline:1px solid var(--g-rim);outline-offset:-1px}
+.lt,.ct,.rch,.clist{background:var(--g-fill);box-shadow:var(--g-shS);outline:1px solid var(--g-rim);outline-offset:-1px}
+.lt,.ct{border-radius:20px}
+.clist{border-radius:22px}
+/* New match: glass on the small table (the table looks the same in both themes) */
+.hubchip{background:rgba(255,255,255,.28);color:#fff;-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+  box-shadow:0 1px 0 rgba(255,255,255,.55) inset;outline:1px solid rgba(255,255,255,.5);outline-offset:-1px}
+.mhd .ib{background:rgba(255,255,255,.26);color:#fff;outline-color:rgba(255,255,255,.5);box-shadow:0 1px 0 rgba(255,255,255,.5) inset}
+.tagp{background:rgba(255,255,255,.66);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+  box-shadow:0 1px 0 #fff inset,0 8px 20px rgba(0,0,0,.18);outline:1px solid rgba(255,255,255,.9);outline-offset:-1px}
+/* Court: the net bar is dark glass, its controls clear glass bubbles */
+.bar{background:rgba(9,22,44,.62);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
+  box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 -1px 0 rgba(255,255,255,.1) inset}
+.bar .ib{background:rgba(255,255,255,.14);color:#fff;outline-color:rgba(255,255,255,.26);box-shadow:0 1px 0 rgba(255,255,255,.28) inset}
+.ftb{border-radius:999px;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(0,0,0,.25)}
+.half .nm{background:rgba(255,255,255,.74);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+  box-shadow:0 1px 0 #fff inset,0 6px 18px rgba(0,0,0,.18);outline:1px solid rgba(255,255,255,.9);outline-offset:-1px}
+.srv{background:linear-gradient(180deg,#ffdf78,#ffc83c);box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 6px 16px rgba(120,80,0,.22)}
+/* Score tiles: a glassy sheen (::after is the tiles' split line, so the sheen is ::before) */
+.flip{box-shadow:0 1px 0 rgba(255,255,255,.26) inset,0 12px 30px rgba(0,0,0,.22)}
+.flip::before{content:"";position:absolute;inset:0;border-radius:.1em;pointer-events:none;z-index:4;background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,0) 45%)}
+/* Result screen buttons */
+.victory .cta{box-shadow:0 1px 0 #fff inset,0 10px 24px rgba(0,0,0,.2)}
+.victory .cta.line{background:rgba(255,255,255,.16);-webkit-backdrop-filter:var(--g-blur);backdrop-filter:var(--g-blur);
+  box-shadow:0 1px 0 rgba(255,255,255,.35) inset,inset 0 0 0 1px rgba(255,255,255,.5)}
+/* Phone settings: solid surfaces, clear edges */
+@media (prefers-reduced-transparency:reduce){
+  :root{--g-fill:var(--surf);--g-fill2:var(--surf);--g-sheet:var(--surf);--g-head:var(--bg);--g-lens:var(--surf2);--mesh:var(--bg)}
+  .pin>.hd,.tabs,.sheet,.hpop,.hubchip,.tagp,.bar,.half .nm,.victory .cta.line{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .bar{background:var(--net)} .half .nm,.tagp{background:#fff} .hubchip{background:rgba(0,0,0,.3)}
+}
+@media (prefers-contrast:more){
+  :root{--g-rim:var(--muted);--g-fill:var(--surf);--g-fill2:var(--surf);--g-sheet:var(--surf)}
+}
+/* The glass rim uses outline: keep the keyboard focus ring on top of it. */
+:root :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+:root .x:focus-visible{outline-offset:-3px}
