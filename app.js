@@ -802,12 +802,21 @@
   var crestC={};
   function crestUrl(c){
     if(crestC[c.i])return crestC[c.i];
-    var lt=lightHex(c.c1), fs=c.s.length>3?8.6:10.5;
+    var lt=lightHex(c.c1), fs=c.s.length>3?8.6:10.5, tc=lt?"#10213a":"#fff", ts=lt?"#fff":"#10213a";
+    /* NBA teams: a round badge with basketball seams instead of a shield. */
+    if(CDB.lg[c.l]&&CDB.lg[c.l].g==="nba"){
+      var b='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'+
+        '<circle cx="20" cy="20" r="18" fill="'+c.c1+'" stroke="'+c.c2+'" stroke-width="3"/>'+
+        '<path d="M2.5 20H37.5M20 2.5V37.5M8 7.5C13 12 13 28 8 32.5M32 7.5C27 12 27 28 32 32.5" fill="none" stroke="'+c.c2+'" stroke-width="1.6" opacity=".45"/>'+
+        '<circle cx="20" cy="20" r="18" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1"/>'+
+        '<text x="20" y="24.2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="'+(fs+.5)+'" fill="'+tc+'" stroke="'+ts+'" stroke-width="2.4" paint-order="stroke">'+c.s.replace(/[^A-Z0-9]/gi,"")+'</text></svg>';
+      return crestC[c.i]="data:image/svg+xml,"+encodeURIComponent(b);
+    }
     var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 45">'+
       '<path d="M20 2 L37 7 V22 C37 33 29 40 20 43 C11 40 3 33 3 22 V7 Z" fill="'+c.c1+'" stroke="'+c.c2+'" stroke-width="2.4"/>'+
       '<path d="M20 2 L37 7 V22 C37 33 29 40 20 43 Z" fill="'+c.c2+'" opacity=".9"/>'+
       '<path d="M20 2 L37 7 V22 C37 33 29 40 20 43 C11 40 3 33 3 22 V7 Z" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1"/>'+
-      '<text x="20" y="27" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="'+fs+'" fill="'+(lt?"#10213a":"#fff")+'" stroke="'+(lt?"#fff":"#10213a")+'" stroke-width="2.2" paint-order="stroke">'+c.s.replace(/[^A-Z0-9]/gi,"")+'</text></svg>';
+      '<text x="20" y="27" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="'+fs+'" fill="'+tc+'" stroke="'+ts+'" stroke-width="2.2" paint-order="stroke">'+c.s.replace(/[^A-Z0-9]/gi,"")+'</text></svg>';
     return crestC[c.i]="data:image/svg+xml,"+encodeURIComponent(svg);
   }
   function club(k){return CDB&&k&&CDB.by[k]||null;}
@@ -989,6 +998,8 @@
     if(S.per)x.ot=S.per;
     if(CL[0])x.c1=CL[0];
     if(CL[1])x.c2=CL[1];
+    if(CL[0]&&CK[0])x.k1=CK[0];
+    if(CL[1]&&CK[1])x.k2=CK[1];
     var g={p1:sel[0],p2:sel[1],n1:nm[0],n2:nm[1],a:S.a,b:S.b,t:Date.now(),kind:"nba",x:Object.keys(x).length?x:null}, gr=gw(g);
     S.r=gr;M.w[gr]++;
     if(set.nbo===1||M.w[gr]>=nbNeed())M.done=true;
@@ -1076,7 +1087,7 @@
     return "Single game · to "+set.pts;
   }
   function render(){
-    if(FC()&&(CK[0]||CK[1])&&!CDB&&!cdbErr)loadClubs();
+    if((FC()||NB())&&(CK[0]||CK[1])&&!CDB&&!cdbErr)loadClubs();
     var nm=names(), sv=server(), w=winner(), ready=both(), gp=gamePoint(), live=ready&&!S.over;
     var deuce=S.a>=set.pts-1&&S.b>=set.pts-1, left=servesLeft();
     if(S.vol)live=false;
@@ -1106,7 +1117,7 @@
       /* During the volley both sides show a gold "Won the volley?" badge to tap. */
       h.classList.toggle("vol",!!S.vol&&ready);
       h.querySelector(".srv").lastChild.textContent=S.vol?"Won the volley?":"Serving";
-      var sd=h.querySelector(".side"), sk=FC()&&CL[i]?CK[i]:"", skey=(SP()&&CL[i]?CL[i]:capw(SC[i]))+"|"+(club(sk)?sk:"");
+      var sd=h.querySelector(".side"), sk=(FC()||NB())&&CL[i]?CK[i]:"", skey=(SP()&&CL[i]?CL[i]:capw(SC[i]))+"|"+(club(sk)?sk:"");
       if(sd.getAttribute("data-k")!==skey){
         sd.setAttribute("data-k",skey);sd.textContent="";
         var ci=sk?crest(sk):null;if(ci)sd.appendChild(ci);
@@ -1587,6 +1598,7 @@
     $("over").classList.toggle("wk",SC[w]==="black");
     $("over").style.setProperty("--wc",wc);document.documentElement.style.setProperty("--wc",wc);
     $("ovK").textContent=nbKicker()+(S.per?" · "+(S.per>1?S.per+" OT":"OT"):"");
+    var wcr=CL[w]?crest(CK[w],"crest ovc"):null;if(wcr)$("ovK").insertBefore(wcr,$("ovK").firstChild);
     var h=$("ovW");h.innerHTML="";
     h.appendChild(el("span",null,nm[w]));
     var e=el("span");e.appendChild(el("em",null,"wins the"));h.appendChild(e);
@@ -1752,7 +1764,7 @@
     su={sel:[sel[0],sel[1]],first:"vol",bo:set.bo,pts:set.pts,every:set.every,kind:GK,fmt:set.fmt,dec:set.dec,nbo:set.nbo,hw:set.hw,hbo:set.hbo,hf:0,c:null};
     var c0=lastCx(sel[0]), c1=lastCx(sel[1]);
     su.c=SP()&&both()?[CL[0],CL[1]]:[c0[0],c1[0]];
-    su.k=FC()&&both()?[CK[0],CK[1]]:[c0[1],c1[1]];
+    su.k=(FC()||NB())&&both()?[CK[0],CK[1]]:[c0[1],c1[1]];
     loadClubs();
     setupNote(locked()?"Starting a new match ends the current one.":"");
     renderSetup();show("setup","#start");$("setup").scrollTop=0;
@@ -1818,15 +1830,14 @@
     [$("kindSeg"),$("bbSeg")].forEach(function(sg){sg.querySelectorAll("button").forEach(function(b){var k=b.getAttribute("data-kind"), on=k===su.kind||(k==="bb"&&isBB(su.kind));b.classList.toggle("on",on);b.setAttribute("aria-checked",String(on));});});
     $("bbSeg").hidden=!isBB(su.kind);
     [0,1].forEach(function(i){
-      var nn=pname(su.sel[i]);$("clubL"+i).textContent=(nn?nn+"’s ":"")+(su.kind==="nba"?(nn?"team":"Team"):(nn?"club":"Club"));
-      var inp=$("club"+i);if(document.activeElement!==inp)inp.value=su.c[i]||"";
-      /* FC: the club card (crest, club, league), which opens the club picker. */
+      var nn=pname(su.sel[i]), wd=cWord();
+      /* FC and NBA: the club or team card, which opens the picker. */
       var cb=$("cpk"+i), cr=cb.querySelector(".crs"), ci=su.c[i]?crest(su.k[i],"crest"):null;
       cr.innerHTML="";cr.classList.toggle("none",!ci);
       if(ci)cr.appendChild(ci);else cr.textContent=su.c[i]?initials(su.c[i]).slice(0,1):"+";
-      cb.querySelector("small").textContent=nn||"Club";
-      var cn=cb.querySelector("b");cn.textContent=su.c[i]||"Pick club";cn.classList.toggle("ph",!su.c[i]);
-      cb.setAttribute("aria-label",(nn?nn+"’s club: ":"Club: ")+(su.c[i]||"none")+". Change");
+      cb.querySelector("small").textContent=nn||capw(wd);
+      var cn=cb.querySelector("b");cn.textContent=su.c[i]||"Pick "+wd;cn.classList.toggle("ph",!su.c[i]);
+      cb.setAttribute("aria-label",(nn?nn+"’s "+wd+": ":capw(wd)+": ")+(su.c[i]||"none")+". Change");
     });
     $("setupH2h").hidden=!ok;
     $("setup").querySelectorAll(".rc[data-k]").forEach(function(c){
@@ -1873,7 +1884,7 @@
   function recentClubs(pid){
     var out=[], seen={};
     for(var j=0;j<DB.games.length&&out.length<6;j++){
-      var g=DB.games[j];if(g.kind!=="fc"||!g.x)continue;
+      var g=DB.games[j];if(g.kind!==cpKind()||!g.x)continue;
       var k=g.p1===pid?ckOk(g.x.k1):g.p2===pid?ckOk(g.x.k2):"";
       if(k&&!seen[k]&&club(k)){seen[k]=1;out.push(club(k));}
     }
@@ -1887,33 +1898,43 @@
     b.appendChild(document.createTextNode(n.slice(0,at)));b.appendChild(el("em",null,n.slice(at,at+q.length)));b.appendChild(document.createTextNode(n.slice(at+q.length)));
     return b;
   }
+  /* The picker serves FC clubs and NBA teams: the leagues of the game on New match (a league's g, "fc" by default). */
+  function cpKind(){return su&&su.kind==="nba"?"nba":"fc";}
+  function cWord(){return cpKind()==="nba"?"team":"club";}
+  function inKind(c){var l=CDB.lg[c.l];return !!l&&(l.g||"fc")===cpKind();}
   function renderClubP(){
     if(!su||$("clubP").hidden)return;
     var i=cp.side, nn=pname(su.sel[i]), uc=sideCols(su.sel[0],su.sel[1]), lg=CDB&&cp.lg?CDB.lg[cp.lg]:null;
     var q=fold($("cpQ").value.trim()), body=$("cpBody"), cur=su.k[i], oth=su.k[1-i]&&su.c[1-i]?su.k[1-i]:"";
     $("cpDot").style.background=HEX[uc[i]];
-    $("cpT").textContent=lg?lg.n:(nn?nn+"’s club":"Club");
+    var wd=cWord(), wds=wd+"s", nba=cpKind()==="nba";
+    $("cpT").textContent=lg?lg.n:(nn?nn+"’s "+wd:capw(wd));
     var cnt=lg?CDB.c.filter(function(c){return c.l===lg.k;}).length:0;
-    $("cpS").textContent=lg?(nn?nn+"’s club · ":"")+cnt+" "+(lg.t||"clubs"):"Choose a league";
+    $("cpS").textContent=lg?(nn?nn+"’s "+wd+" · ":"")+cnt+" "+(lg.t||"clubs"):nba?"Choose a conference":"Choose a league";
     $("cpBack").hidden=!lg;
-    $("cpQ").placeholder=CDB?"Search "+CDB.c.length+" clubs and teams":"Search clubs";
+    $("cpBack").setAttribute("aria-label",nba?"Back to conferences":"Back to leagues");
+    var all=CDB?CDB.c.filter(inKind):[];
+    $("cpQ").placeholder=CDB?"Search "+all.length+(nba?" teams":" clubs and teams"):"Search "+wds;
+    $("cpQ").setAttribute("aria-label","Search "+wds);
+    $("cpTypeIn").placeholder=capw(wd)+" name";$("cpTypeIn").setAttribute("aria-label",capw(wd)+" name");
+    $("cpTypeB").textContent="Type a "+wd;$("cpNone").textContent="No "+wd;
     $("cpType").hidden=!cp.type;$("cpTypeB").hidden=cp.type;
     body.innerHTML="";
-    if(!CDB){body.appendChild(el("div","note",cdbErr?"Clubs couldn’t load. Type a club instead.":"Loading clubs…"));return;}
+    if(!CDB){body.appendChild(el("div","note",cdbErr?capw(wds)+" couldn’t load. Type a "+wd+" instead.":"Loading "+wds+"…"));return;}
     function tile(c){
       var t=el("button","ct"+(c.i===cur&&su.c[i]?" sel":"")+(c.i===oth?" oth":""));t.type="button";
       t.style.setProperty("--pc",HEX[uc[i]]);
       if(c.i===cur&&su.c[i]){var ck=el("span","ck");ck.innerHTML=CHECK;t.appendChild(ck);}
       if(c.i===oth){var ob=el("span","ob",pname(su.sel[1-i])||"Other");ob.style.background=HEX[uc[1-i]];t.appendChild(ob);}
       t.appendChild(crestOr(c,"crest"));t.appendChild(el("b",null,c.n));
-      t.setAttribute("aria-label",c.n+(c.i===cur&&su.c[i]?", picked":c.i===oth?", "+(pname(su.sel[1-i])||"other player")+"’s club: picking it swaps":""));
+      t.setAttribute("aria-label",c.n+(c.i===cur&&su.c[i]?", picked":c.i===oth?", "+(pname(su.sel[1-i])||"other player")+"’s "+wd+": picking it swaps":""));
       t.addEventListener("click",function(){pickClub(c.n,c.i);});
       return t;
     }
     if(q){
-      var hits=CDB.c.filter(function(c){return (fold(c.n).indexOf(q)>-1||(c.a&&fold(c.a).indexOf(q)>-1));})
+      var hits=all.filter(function(c){return (fold(c.n).indexOf(q)>-1||(c.a&&fold(c.a).indexOf(q)>-1));})
         .sort(function(x,y){return (fold(x.n).indexOf(q)===0?0:1)-(fold(y.n).indexOf(q)===0?0:1)||x.n.localeCompare(y.n);}).slice(0,40);
-      body.appendChild(el("div","sec",hits.length?hits.length+(hits.length===1?" club":" clubs"):"No club matches"));
+      body.appendChild(el("div","sec",hits.length?hits.length+" "+(hits.length===1?wd:wds):"No "+wd+" matches"));
       var ls=el("div","clist");
       hits.forEach(function(c){
         var r=el("button","cli"+(c.i===cur&&su.c[i]?" sel":""));r.type="button";
@@ -1927,7 +1948,7 @@
       var typed=clubName($("cpQ").value);
       var u=el("button","cli type");u.type="button";
       u.appendChild(el("span","crest blank ty","Aa"));
-      var um=el("span","m");um.appendChild(el("b",null,"Use “"+typed+"” as the club"));um.appendChild(el("span",null,"No crest · as typed"));u.appendChild(um);
+      var um=el("span","m");um.appendChild(el("b",null,"Use “"+typed+"” as the "+wd));um.appendChild(el("span",null,"No crest · as typed"));u.appendChild(um);
       u.addEventListener("click",function(){pickClub(typed,"");});
       ls.appendChild(u);
       body.appendChild(ls);
@@ -1946,9 +1967,10 @@
       rc.forEach(function(c){var b=el("button","rch"+(c.i===cur&&su.c[i]?" sel":""));b.type="button";b.appendChild(crestOr(c,"crest"));b.appendChild(el("span",null,c.n));b.addEventListener("click",function(){pickClub(c.n,c.i);});rw.appendChild(b);});
       body.appendChild(rw);
     }
-    body.appendChild(el("div","sec","Leagues"));
+    body.appendChild(el("div","sec",nba?"Conferences":"Leagues"));
     var lgg=el("div","lgrid");
     CDB.l.forEach(function(l){
+      if((l.g||"fc")!==cpKind())return;
       var n=CDB.c.filter(function(c){return c.l===l.k;}).length;if(!n)return;
       var b=el("button","lt");b.type="button";
       var m=el("span","lm");
@@ -2014,7 +2036,6 @@
   $("kindSeg").parentNode.querySelectorAll("#kindSeg button,#bbSeg button").forEach(function(b){
     b.addEventListener("click",function(){if(!su)return;var d=b.getAttribute("data-kind");if(d==="bb"&&isBB(su.kind))return;var k=d==="bb"?BB:okKind(d);if(k===su.kind)return;setBB(k);su.kind=k;var c0=lastCx(su.sel[0]),c1=lastCx(su.sel[1]);su.c=[c0[0],c1[0]];su.k=[c0[1],c1[1]];renderSetup();});
   });
-  [0,1].forEach(function(i){$("club"+i).addEventListener("input",function(){if(su)su.c[i]=this.value;});});
   $("setup").querySelectorAll(".rc[data-k]").forEach(function(c){
     c.addEventListener("click",function(){
       if(!su)return;
@@ -2073,7 +2094,7 @@
     if(NB())set.nbo=su.nbo;
     if(HS()){set.hw=su.hw;set.hbo=su.hbo;}
     if(SP())CL=[clubName(su.c[0]),clubName(su.c[1])];
-    CK=FC()?[CL[0]?ckOk(su.k[0]):"",CL[1]?ckOk(su.k[1]):""]:["",""];
+    CK=FC()||NB()?[CL[0]?ckOk(su.k[0]):"",CL[1]?ckOk(su.k[1]):""]:["",""];
     saveSet();
     M=newM();
     var f=su.first, su0=su;
@@ -2124,7 +2145,7 @@
       if(isBB(SK))row(BROW,"ksub","Basketball game");
     }
     VK=tab==="players"?null:SK;
-    if(SK==="fc")loadClubs();
+    if(SK==="fc"||SK==="nba")loadClubs();
     try{({rank:renderRank,vs:renderVs,hist:renderHist,players:renderPlayers})[tab](body);}finally{VK=null;}
   }
   /* A player's last five games, oldest first: 1 win, 0 loss, -1 draw (FC). */

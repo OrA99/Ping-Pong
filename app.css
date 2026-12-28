@@ -834,12 +834,6 @@ html.fc #s2 .cc,html.fc.swap #s1 .cc{left:50%;right:auto;transform:translateX(-5
 #setup.fc .ppo,#setup.nba .ppo,#setup:not(.fc) .fco,#setup:not(.nba) .nbo,#setup:not(.fc):not(.nba) .spo{display:none}
 .rc.wide{grid-column:1/-1}
 .kseg>button{padding:0 6px;white-space:nowrap}
-.rc.club{cursor:text}
-.rc.club:active{transform:none}
-.rc.club:focus-within{box-shadow:var(--sh1),0 0 0 2px var(--ink)}
-.rc.club input{display:block;width:100%;min-width:0;border:0;background:none;padding:0;margin-top:2px;outline:none;font:800 18px/1.2 var(--fd);letter-spacing:-.01em;color:var(--ink)}
-.rc.club input::placeholder{color:var(--muted);font-weight:700}
-.rc.club small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:0}
 /* Stats: draws in the form bars; FC extras (clubs, penalties) under a History row. */
 .form i.d{background:var(--muted);opacity:.5}
 .gc{font:600 12px var(--ft);color:var(--muted);text-align:center;margin:-6px 0 8px}
@@ -936,7 +930,6 @@ html.horse .half:active::before{opacity:0}
 .kseg.ksub>button::before{content:"";position:absolute;inset:-3px 0}
 
 /* ---------- FC club picker (Dec 2026): club cards on New match, the #clubP sheet, crests ---------- */
-#setup.fc .club{display:none}
 .crest{width:28px;height:28px;object-fit:contain;flex:none;display:inline-block}
 .crest.blank{border-radius:8px 8px 50% 50%/8px 8px 60% 60%;background:var(--line)}
 .rc.cpk{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;min-height:56px;padding:8px 12px;border-radius:16px}
@@ -987,10 +980,10 @@ html.horse .half:active::before{opacity:0}
 .cpf .btn.soft{flex:1;height:46px;border-radius:14px;font-size:15px}
 .clubp .addrow{flex:none}
 /* Court: the crest in the side label and a faint big crest behind the score. */
-html.fc .foot .side{display:inline-flex;align-items:center;gap:7px}
-html.fc .foot .side .crest{width:24px;height:24px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+html.fc .foot .side,html.nba .foot .side{display:inline-flex;align-items:center;gap:7px}
+html.fc .foot .side .crest,html.nba .foot .side .crest{width:24px;height:24px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
 .wm{display:none}
-html.fc .wm:not([hidden]){display:block;position:absolute;right:4%;top:50%;width:min(42%,190px);aspect-ratio:1;transform:translateY(-42%);background:center/contain no-repeat;opacity:.1;pointer-events:none}
+html.fc .wm:not([hidden]),html.nba .wm:not([hidden]){display:block;position:absolute;right:4%;top:50%;width:min(42%,190px);aspect-ratio:1;transform:translateY(-42%);background:center/contain no-repeat;opacity:.1;pointer-events:none}
 .ovK .crest.ovc{width:34px;height:34px;margin-right:10px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
 .gc .crest{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
 
