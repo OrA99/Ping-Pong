@@ -2034,7 +2034,11 @@
   function ruleOpts(k,n0,n1){return k==="first"?[[0,n0],["vol","Volley"],[1,n1]]:k==="hf"?[[0,n0||"Player 1"],[1,n1||"Player 2"]]:RULES[k];}
   function ruleIx(k,o){for(var q=0;q<o.length;q++)if(String(o[q][0])===String(su[k]))return q;return 0;}
   $("kindSeg").parentNode.querySelectorAll("#kindSeg button,#bbSeg button").forEach(function(b){
-    b.addEventListener("click",function(){if(!su)return;var d=b.getAttribute("data-kind");if(d==="bb"&&isBB(su.kind))return;var k=d==="bb"?BB:okKind(d);if(k===su.kind)return;setBB(k);su.kind=k;var c0=lastCx(su.sel[0]),c1=lastCx(su.sel[1]);su.c=[c0[0],c1[0]];su.k=[c0[1],c1[1]];renderSetup();});
+    b.addEventListener("click",function(){if(!su)return;var d=b.getAttribute("data-kind");if(d==="bb"&&isBB(su.kind))return;var k=d==="bb"?BB:okKind(d);if(k===su.kind)return;var old=su.kind;setBB(k);su.kind=k;
+      /* Keep each player's pick per game while New match is open, so switching games and back keeps them. */
+      su.mem=su.mem||{};var m=su.mem[old]=su.mem[old]||{};[0,1].forEach(function(i){if(su.sel[i])m[su.sel[i]]=[su.c[i]||"",su.k[i]||""];});
+      var nm=su.mem[k]||{};[0,1].forEach(function(i){var v=nm[su.sel[i]]||lastCx(su.sel[i]);su.c[i]=v[0];su.k[i]=v[1];});
+      renderSetup();});
   });
   $("setup").querySelectorAll(".rc[data-k]").forEach(function(c){
     c.addEventListener("click",function(){
